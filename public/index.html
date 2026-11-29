@@ -655,11 +655,19 @@ function disconnectCoach(){
 }
 function startCoach(){
   if(coachUnsub || !coachToken || !db) return;
+  setTimeout(refreshCoach, 1500);
   coachUnsub = coachRef().onSnapshot(snap=>{
     const d = snap.exists ? snap.data() : {};
     if(d.out){ try{ applyCoach(JSON.parse(d.out)); }catch(e){ console.warn('Coach-Antwort unlesbar', e); } }
   }, err=>console.warn('Coach-Sync', err));
 }
+// Beim Öffnen / Zurückkehren aktiv beim Server nachfragen (iOS pausiert Hintergrund-Listener)
+function refreshCoach(){
+  const ref=coachRef(); if(!ref) return;
+  ref.get({source:'server'}).then(snap=>{ const d=snap.exists?snap.data():{}; if(d.out){ try{ applyCoach(JSON.parse(d.out)); }catch(e){} } }).catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ refreshCoach(); scheduleCoachPush(true); } });
+window.addEventListener('focus',()=>refreshCoach());
 function scheduleCoachPush(now){
   if(!coachToken || !serverReady) return;
   clearTimeout(coachPushTimer);
@@ -709,7 +717,7 @@ function applyCoach(out){
   const fields={learnings, rules, coachApplied, coachMsgs};
   if(Object.keys(cs).length) fields.coachSessions=coachSessions;
   if(Object.keys(ov).length) fields.planOverrides=ov;
-  saveFields(fields); renderAll(); toast('Neuer Coach-Check');
+  saveFields(fields); renderAll(); toast('Neuer Coach-Check'); scheduleCoachPush(true);
 }
 function sendCoachNote(){
   const el=document.getElementById('coachNote'); const t=el.value.trim(); if(!t) return;

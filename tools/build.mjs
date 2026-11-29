@@ -36,11 +36,11 @@ const iso = d => d.toISOString().slice(0, 10);
 const days = {};
 for (const ph of PHASES) for (const d of dateRange(ph.from, ph.to)) {
   const key = iso(d), wd = d.getUTCDay();
-  const [e1, e2, tl] = OVERRIDES[key] || WEEK[ph.id][wd];
+  const [e1, e2, tl, mtOv] = OVERRIDES[key] || WEEK[ph.id][wd];
   const s = [['mo', T.mo, 'mob_morning'], ['e1', T.e1, e1]];
   if (e2) s.push(['e2', T.e2, e2]);
   if (tl) s.push(['tl', T.tl, tl]);
-  s.push(['mt', T.mt, MENTAL[ph.id][wd]], ['ab', T.ab, EVENING_MOB[wd]]);
+  s.push(['mt', T.mt, mtOv || MENTAL[ph.id][wd]], ['ab', T.ab, EVENING_MOB[wd]]);
   days[key] = { p: ph.id, s };
 }
 for (const id of new Set(Object.values(days).flatMap(d => d.s.map(x => x[2])))) if (!S[id]) throw new Error('Unbekannte Einheit: ' + id);
