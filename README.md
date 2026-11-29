@@ -1,6 +1,20 @@
 # MatchMind 🎾
 
-Ein persönlicher Tennis-Trainingsplaner mit KI-Coach – als Web-App für iPhone und Mac.
+**Ein persönlicher Tennis-Trainingsplaner mit täglichem KI-Coach – als Web-App für iPhone und Mac.**
+*A personal tennis training planner with a daily AI coach check-in (German UI).*
+
+<p align="center">
+  <img src="docs/screenshots/phone-heute.png" width="230" alt="Heute: Coach-Check, Ampel, zwei Einheiten auf dem Platz">
+  <img src="docs/screenshots/phone-live.png" width="230" alt="Serve-Test im Live-Modus am Platz">
+  <img src="docs/screenshots/phone-learnings.png" width="230" alt="Learnings mit Kernregeln pro Bereich">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/desktop-woche.png" width="760" alt="Wochenansicht">
+</p>
+
+> Plane wie ein Profi-Team: zwei Einheiten pro Tag, Mental-Training, Mobility, Tests mit Live-Modus,
+> Belastungssteuerung – und jeden Morgen wertet ein KI-Trainerteam deine Daten aus und passt den Plan an.
 
 - **Heute:** zwei Einheiten pro Tag auf einem Tennisplatz-Layout, dazu Mobility, Team Lift, Mental-Training
 - **Apple Kalender:** der ganze Plan als Kalender-Abo
@@ -86,6 +100,9 @@ So funktioniert es: Die App spiegelt eine Zusammenfassung nach `coach/{code}` in
 | `firestore.rules` | Journal nur für den angemeldeten Besitzer, Coach-Bereich nur mit Code |
 
 **Datenmodell:** ein Dokument pro Nutzer, `journals/{uid}`. Mehrere Felder immer in **einem** `set(..., {merge:true})` schreiben.
+
+## Mitmachen
+Ideen, Fehler, Verbesserungen: siehe [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitsthemen: [SECURITY.md](SECURITY.md). Änderungen: [CHANGELOG.md](CHANGELOG.md).
 
 ## Lizenz
 MIT – siehe [LICENSE](LICENSE).
