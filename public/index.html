@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#12181B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>MatchMind</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<style>
+  :root{
+    --ink:#12181B; --ink-2:#182023; --ink-3:#1e282b; --court:#1F3D2B; --line:#33423d; --line-2:#26322f;
+    --chalk:#EDEAE0; --dim:#9AA39D; --faint:#6b7773;
+    --ball:#C9D92E; --mental:#B48CE8; --lift:#E8833A; --green:#4E8F6C; --danger:#D0654A; --r:10px;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{margin:0;background:var(--ink);color:var(--chalk);font-family:'Inter',sans-serif;font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:980px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px 90px;}
+  button,input,select,textarea{font:inherit;color:inherit;}
+  :focus-visible{outline:2px solid var(--ball);outline-offset:2px;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+
+  header.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;}
+  .brand{font-family:'Oswald',sans-serif;font-weight:700;font-size:28px;margin:0;line-height:1;}
+  .brand b{color:var(--ball);}
+  .stats{display:flex;gap:18px;}
+  .stat{text-align:right;}
+  .stat .n{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:17px;color:var(--ball);line-height:1.1;}
+  .stat .n.mt{color:var(--mental);}
+  .stat .l{font-size:11px;color:var(--dim);}
+
+  nav.tabs{display:flex;gap:2px;margin:16px 0 18px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;}
+  nav.tabs::-webkit-scrollbar{display:none;}
+  nav.tabs button{background:none;border:none;color:var(--dim);font-family:'Oswald',sans-serif;font-size:15px;padding:10px 13px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;}
+  nav.tabs button.active{color:var(--ball);border-bottom-color:var(--ball);}
+  .view{display:none;} .view.active{display:block;}
+
+  h2.sec{font-family:'Oswald',sans-serif;font-weight:600;font-size:18px;margin:26px 0 10px;}
+  .sub{font-size:13px;color:var(--dim);}
+  .card{background:var(--ink-2);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px;}
+  label{display:block;font-size:12px;color:var(--dim);margin:12px 0 5px;}
+  input[type=text],input[type=date],input[type=number],input[type=password],input[type=search],textarea,select{
+    width:100%;background:var(--ink);border:1px solid var(--line);color:var(--chalk);border-radius:6px;padding:9px 11px;font-size:15px;}
+  textarea{resize:vertical;min-height:60px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  @media(max-width:600px){.row2{grid-template-columns:1fr;}}
+  .btn{background:var(--ball);color:var(--ink);border:none;font-family:'Oswald',sans-serif;font-size:14px;padding:9px 16px;border-radius:6px;cursor:pointer;margin-top:10px;}
+  .btn.ghost{background:transparent;color:var(--ball);border:1px solid var(--ball);}
+  .btn.small{padding:6px 12px;font-size:13px;margin-top:0;}
+  .btn.danger{background:transparent;color:var(--danger);border:1px solid var(--danger);}
+  .btn.link{background:none;border:none;color:var(--dim);font-family:'Inter';font-size:13px;text-decoration:underline;cursor:pointer;padding:0;margin-top:8px;}
+  .icon-btn{background:none;border:1px solid transparent;color:var(--dim);cursor:pointer;font-size:15px;line-height:1;padding:6px 8px;border-radius:6px;}
+  .icon-btn:hover{color:var(--chalk);border-color:var(--line);}
+  .icon-btn.on{color:var(--ball);}
+  .empty{text-align:center;color:var(--dim);font-size:14px;padding:22px 12px;border:1px dashed var(--line);border-radius:8px;}
+  .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--chalk);color:var(--ink);padding:10px 16px;border-radius:8px;font-size:14px;z-index:2000;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:90vw;}
+  .check{width:30px;height:30px;border-radius:50%;border:2px solid var(--faint);background:transparent;cursor:pointer;flex-shrink:0;display:grid;place-items:center;color:var(--ink);font-size:15px;font-weight:700;}
+  .check.on{background:var(--ball);border-color:var(--ball);}
+  .check.mt.on{background:var(--mental);border-color:var(--mental);}
+  .check.tl.on{background:var(--lift);border-color:var(--lift);}
+
+  /* ---------- Heute ---------- */
+  .daybar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
+  .daybar .d{font-family:'Oswald',sans-serif;font-size:22px;font-weight:600;line-height:1.1;}
+  .navbtns{display:flex;gap:6px;flex-shrink:0;}
+  .navbtns button{background:var(--ink-2);border:1px solid var(--line);border-radius:6px;min-width:36px;height:36px;cursor:pointer;font-size:17px;padding:0 10px;}
+  .navbtns .t{font-family:'Oswald';font-size:13px;}
+
+  .court{position:relative;background:var(--court);border:2px solid var(--chalk);border-radius:4px;display:grid;grid-template-columns:1fr 1fr;
+    box-shadow:inset 0 0 0 9px var(--court), inset 0 0 0 10px rgba(237,234,224,.3);}
+  .court::after{content:"";position:absolute;top:-7px;bottom:-7px;left:50%;width:3px;margin-left:-1.5px;background:var(--chalk);}
+  .court.single{grid-template-columns:1fr;} .court.single::after{display:none;}
+  .half{padding:20px 22px;min-width:0;}
+  .half .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
+  .half .time{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:14px;color:var(--ball);}
+  .half .meta{font-size:12px;color:rgba(237,234,224,.65);margin-left:6px;}
+  .half h3{font-family:'Oswald',sans-serif;font-weight:600;font-size:22px;line-height:1.15;margin:6px 0 8px;}
+  .half .cue{font-family:'Oswald',sans-serif;font-size:16px;color:var(--ball);padding-left:11px;border-left:3px solid var(--ball);margin:0;}
+  .half.done h3{text-decoration:line-through;text-decoration-thickness:2px;opacity:.7;}
+  .half .check{border-color:rgba(237,234,224,.55);}
+  .more{background:none;border:none;color:rgba(237,234,224,.75);font-size:13px;cursor:pointer;padding:0;margin-top:12px;text-decoration:underline;text-underline-offset:3px;}
+  .detail{display:none;margin-top:10px;}
+  .detail.open{display:block;}
+  .detail .focus{font-size:14px;margin:0 0 8px;color:rgba(237,234,224,.85);}
+  .blocks{list-style:none;margin:0;padding:0;}
+  .blocks li{display:grid;grid-template-columns:36px 1fr;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid rgba(237,234,224,.13);}
+  .blocks li .m{font-family:'JetBrains Mono',monospace;color:rgba(237,234,224,.55);font-size:12px;}
+  .who{font-size:11px;color:rgba(237,234,224,.6);margin-top:8px;}
+  .quick{margin-top:10px;}
+  .quick textarea{background:rgba(18,24,27,.5);border-color:rgba(237,234,224,.22);min-height:48px;font-size:14px;}
+  .rpe{display:flex;gap:6px;align-items:center;margin-top:12px;font-size:12px;color:rgba(237,234,224,.75);flex-wrap:wrap;}
+  .rpe button{background:rgba(18,24,27,.4);border:1px solid rgba(237,234,224,.3);border-radius:20px;padding:4px 11px;cursor:pointer;font-size:12px;}
+  .rpe button.on{background:var(--chalk);color:var(--ink);border-color:var(--chalk);}
+  @media(max-width:720px){
+    .court{grid-template-columns:1fr;}
+    .court::after{display:none;}
+    .half{padding:18px;}
+    .court:not(.single) .half + .half{border-top:3px solid var(--chalk);margin:0 -9px;padding:22px 27px 18px;}
+  }
+
+  .timeline{margin-top:14px;border-top:1px solid var(--line-2);}
+  .tl-row{border-bottom:1px solid var(--line-2);}
+  .tl-head{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:11px 2px;cursor:pointer;}
+  .tl-head .tm{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--dim);}
+  .tl-head .tt{font-weight:600;font-size:15px;}
+  .tl-head .tk{font-size:12px;color:var(--dim);}
+  .tl-row.mt .tm, .tl-row.mt .tk{color:var(--mental);}
+  .tl-row.tl .tm, .tl-row.tl .tk{color:var(--lift);}
+  .tl-row.done .tt{text-decoration:line-through;color:var(--dim);}
+  .tl-row .detail{padding:0 2px 12px 66px;}
+  .tl-row .detail .focus{color:var(--dim);}
+  .tl-row .blocks li{border-top-color:var(--line-2);}
+  .tl-row .blocks li .m{color:var(--faint);}
+  .tl-row .quick textarea{background:var(--ink);border-color:var(--line);}
+  @media(max-width:600px){ .tl-row .detail{padding-left:2px;} }
+
+  .pins{margin-top:18px;}
+  .pin{border-left:3px solid var(--ball);padding:4px 0 4px 11px;margin-bottom:8px;font-size:14px;}
+
+  /* ---------- Woche ---------- */
+  .team{display:grid;gap:0;}
+  .team-row{display:grid;grid-template-columns:130px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid var(--line-2);font-size:14px;}
+  .team-row:last-child{border-bottom:none;}
+  .team-row .r{font-family:'Oswald',sans-serif;font-size:15px;}
+  .team-row .r small{display:block;font-family:'Inter';font-size:11px;color:var(--dim);}
+  @media(max-width:520px){.team-row{grid-template-columns:1fr;gap:2px;}}
+  .weekgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;}
+  .daycard{background:var(--ink-2);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;cursor:pointer;}
+  .daycard.today{border-color:var(--ball);}
+  .daycard .dh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;}
+  .daycard .dh b{font-family:'Oswald',sans-serif;font-size:16px;font-weight:600;}
+  .daycard .dh span{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--dim);}
+  .ds{display:grid;grid-template-columns:44px 1fr 10px;gap:8px;align-items:center;font-size:13px;padding:3px 0;}
+  .ds .tm{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--faint);}
+  .ds .dot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--faint);}
+  .ds .dot.on{background:var(--ball);border-color:var(--ball);}
+  .ds.mt .dot.on{background:var(--mental);border-color:var(--mental);}
+  .ds.tl .dot.on{background:var(--lift);border-color:var(--lift);}
+  .ds.minor{color:var(--dim);}
+  .roadmap{display:flex;gap:4px;margin:6px 0 4px;}
+  .roadmap .ph{flex:1;padding:8px 10px;border-radius:6px;background:var(--ink-2);border:1px solid var(--line);font-size:12px;min-width:0;}
+  .roadmap .ph b{display:block;font-family:'Oswald',sans-serif;font-size:14px;font-weight:600;}
+  .roadmap .ph.now{background:var(--court);border-color:var(--ball);}
+  .roadmap .ph.past{opacity:.5;}
+  @media(max-width:600px){.roadmap{flex-direction:column;}}
+
+  /* ---------- Learnings ---------- */
+  .add-row{display:flex;gap:8px;align-items:flex-start;}
+  .add-row textarea{min-height:44px;height:44px;}
+  .add-row .btn{margin-top:0;flex-shrink:0;height:44px;}
+  .catgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;margin-top:14px;}
+  .cat{background:var(--ink-2);border:1px solid var(--line);border-top:3px solid var(--cc);border-radius:var(--r);padding:14px 16px;}
+  .cat-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+  .cat-h h3{font-family:'Oswald',sans-serif;font-size:18px;font-weight:600;margin:0;}
+  .cat-h span{font-size:11px;color:var(--dim);}
+  .rules{list-style:none;padding:0;margin:10px 0 0;}
+  .rules li{font-size:14px;padding:4px 0 4px 16px;position:relative;}
+  .rules li::before{content:"";position:absolute;left:0;top:11px;width:7px;height:7px;border-radius:50%;background:var(--cc);}
+  .cat details{margin-top:10px;border-top:1px solid var(--line-2);padding-top:8px;}
+  .cat summary{cursor:pointer;font-size:13px;color:var(--dim);}
+  .lrn{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-2);align-items:start;}
+  .lrn:last-child{border-bottom:none;}
+  .lrn .t{font-size:14px;white-space:pre-wrap;word-break:break-word;}
+  .lrn .m{font-size:11px;color:var(--faint);margin-top:2px;font-family:'JetBrains Mono',monospace;}
+  .lrn .acts{display:flex;align-items:center;}
+  .lrn select{width:auto;max-width:120px;padding:3px 4px;font-size:12px;background:var(--ink);}
+  .lrn.pinned .t::before{content:"★ ";color:var(--ball);}
+  .search-list .lrn{background:var(--ink-2);padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;}
+
+  /* ---------- Fortschritt ---------- */
+  .ms-phase{margin-bottom:14px;}
+  .ms-phase h3{font-family:'Oswald',sans-serif;font-size:16px;font-weight:600;margin:0 0 4px;display:flex;justify-content:space-between;}
+  .ms-phase h3 span{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);font-weight:400;}
+  .ms{display:grid;grid-template-columns:1fr 110px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line-2);font-size:14px;}
+  .ms:last-child{border-bottom:none;}
+  .ms.ok .tx{color:var(--dim);text-decoration:line-through;}
+  .ms .pv{display:flex;align-items:center;gap:8px;justify-content:flex-end;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--dim);}
+  .ms .bar{flex:1;height:6px;background:var(--ink);border-radius:3px;overflow:hidden;}
+  .ms .bar i{display:block;height:100%;background:var(--ball);}
+  .ms .tick{width:22px;height:22px;border-radius:5px;border:2px solid var(--faint);background:none;cursor:pointer;color:var(--ink);font-weight:700;font-size:13px;line-height:1;}
+  .ms .tick.on{background:var(--ball);border-color:var(--ball);}
+  .tests{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  @media(max-width:720px){.tests{grid-template-columns:1fr;}}
+  .test-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .test-head h3{font-family:'Oswald',sans-serif;font-size:17px;font-weight:600;margin:0;}
+  .test-head .sub{font-size:12px;}
+  .big{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:28px;color:var(--ball);line-height:1;text-align:right;}
+  .big small{display:block;font-size:11px;color:var(--dim);font-weight:400;margin-top:4px;}
+  .delta{font-family:'JetBrains Mono',monospace;font-size:12px;}
+  .delta.up{color:var(--green);} .delta.down{color:var(--danger);}
+  .zones{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;}
+  .zones th{text-align:left;font-weight:500;color:var(--dim);font-size:11px;padding:4px 0;}
+  .zones td{padding:5px 0;border-top:1px solid var(--line-2);}
+  .zones td.num{font-family:'JetBrains Mono',monospace;text-align:right;}
+  .zones input{width:64px;padding:6px 8px;text-align:right;font-family:'JetBrains Mono',monospace;}
+  .zbar{height:6px;background:var(--ink);border-radius:3px;overflow:hidden;width:70px;display:inline-block;vertical-align:middle;margin-left:8px;}
+  .zbar i{display:block;height:100%;background:var(--ball);}
+  .chart-box{height:140px;margin-top:10px;}
+  .test-form{display:none;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);}
+  .test-form.open{display:block;}
+  .hist{font-size:12px;color:var(--dim);margin-top:8px;}
+  .hist div{display:flex;justify-content:space-between;padding:2px 0;}
+  details.box{background:var(--ink-2);border:1px solid var(--line);border-radius:var(--r);margin-top:12px;}
+  details.box > summary{cursor:pointer;padding:12px 16px;font-family:'Oswald',sans-serif;font-size:15px;}
+  details.box > div{padding:0 16px 16px;}
+
+  /* ---------- Match ---------- */
+  .cl-add{display:flex;gap:8px;}
+  .cl-add .btn{margin-top:0;flex-shrink:0;}
+  .cl-item{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line-2);}
+  .cl-item input[type=checkbox]{accent-color:var(--ball);width:18px;height:18px;flex-shrink:0;}
+  .cl-item .cl-text{flex:1;font-size:15px;cursor:text;}
+  .cl-item.checked .cl-text{color:var(--dim);text-decoration:line-through;}
+  details.proto{background:var(--ink-2);border:1px solid var(--line);border-radius:8px;margin-bottom:8px;}
+  details.proto summary{cursor:pointer;padding:12px 14px;font-family:'Oswald',sans-serif;font-size:16px;list-style:none;display:flex;justify-content:space-between;}
+  details.proto summary::-webkit-details-marker{display:none;}
+  details.proto summary::after{content:"+";color:var(--ball);}
+  details.proto[open] summary::after{content:"–";}
+  details.proto .body{padding:0 14px 14px;font-size:14px;}
+  details.proto ol, details.proto ul{margin:0;padding-left:20px;}
+  details.proto li{margin-bottom:5px;}
+
+  /* ---------- Mehr ---------- */
+  .steps{margin:0;padding-left:20px;font-size:14px;}
+  .steps li{margin-bottom:6px;}
+  code.k{font-family:'JetBrains Mono',monospace;font-size:12px;background:var(--ink);border:1px solid var(--line);padding:2px 6px;border-radius:4px;word-break:break-all;}
+
+  #syncOverlay{position:fixed;inset:0;background:rgba(18,24,27,.97);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;}
+  #syncOverlay .sync-card{background:var(--ink-2);border:1px solid var(--line);border-radius:var(--r);padding:24px;max-width:420px;width:100%;}
+  #syncOverlay h2{font-family:'Oswald',sans-serif;font-size:22px;margin:0 0 6px;}
+  #syncOverlay p{font-size:14px;color:var(--dim);margin:0 0 14px;}
+  .sync-divider{display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--dim);font-size:12px;}
+  .sync-divider::before,.sync-divider::after{content:"";flex:1;height:1px;background:var(--line);}
+  #syncStatus{font-size:13px;color:var(--dim);margin-top:10px;min-height:16px;}
+  #syncStatus.error{color:var(--danger);}
+
+  .count{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--ball);margin-top:2px;}
+  .inline-edit{width:100%;font-size:14px;min-height:40px;}
+  .rules li{cursor:text;}
+  .rules li.add{color:var(--faint);font-size:13px;}
+  .rules li.add::before{display:none;}
+  .why{font-size:13px;margin:8px 0 0;}
+  .why b{color:var(--ball);font-weight:600;margin-right:6px;}
+  .tl-row .why b{color:var(--chalk);}
+  .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .links a{font-size:12px;color:var(--chalk);background:rgba(18,24,27,.45);border:1px solid var(--line);border-radius:20px;padding:5px 11px;text-decoration:none;}
+  .swap{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+  .swap button{background:transparent;border:1px dashed rgba(237,234,224,.45);border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer;}
+  .rpe button{min-width:30px;padding:4px 0;}
+  .add-slot{background:none;border:1px dashed var(--line);color:var(--dim);border-radius:8px;width:100%;padding:10px;margin-top:10px;cursor:pointer;font-size:13px;}
+  .tl-row.cu .tm,.tl-row.cu .tk{color:#7FA8C9;}
+  .check.cu.on{background:#7FA8C9;border-color:#7FA8C9;}
+  .banner{background:rgba(232,131,58,.12);border:1px solid var(--lift);border-radius:8px;padding:10px 14px;font-size:14px;margin-bottom:12px;}
+  .ready{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--ink-2);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:14px;cursor:pointer;}
+  .ready small{margin-left:auto;color:var(--faint);}
+  .ready .lamp{width:12px;height:12px;border-radius:50%;}
+  .ready.g .lamp{background:#6CC36B;} .ready.y .lamp{background:#E0B341;} .ready.r .lamp{background:var(--danger);}
+  .ready-form .rf-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;}
+  .rf-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:14px;gap:10px;}
+  .rf-row button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--ink);cursor:pointer;margin-left:4px;}
+  .rf-row button.on{background:var(--ball);color:var(--ink);border-color:var(--ball);}
+  .loadbars{display:flex;gap:8px;align-items:flex-end;height:90px;}
+  .lb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;}
+  .lb i{width:100%;max-width:38px;background:var(--ball);border-radius:3px 3px 0 0;min-height:2px;}
+  .lb span{font-size:10px;color:var(--faint);font-family:'JetBrains Mono',monospace;}
+  .load-sum{font-size:14px;margin-top:10px;}
+  .wellrow{display:flex;gap:4px;}
+  .wellrow i{flex:1;height:14px;border-radius:3px;background:var(--line-2);}
+  .wellrow i.g{background:#6CC36B;} .wellrow i.y{background:#E0B341;} .wellrow i.r{background:var(--danger);}
+  .vid{display:grid;grid-template-columns:10px 1fr auto auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line-2);font-size:14px;}
+  .vid .c{width:8px;height:8px;border-radius:50%;}
+  .vid a{color:var(--chalk);}
+  .proto-mini{margin-top:8px;font-size:13px;}
+  .proto-mini summary{cursor:pointer;color:var(--dim);}
+  .proto-mini ul{margin:6px 0 0;padding-left:18px;color:var(--dim);}
+  .test-acts{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap;}
+  .test-acts .btn.link{margin:0 0 0 4px;}
+  #liveOverlay{position:fixed;inset:0;background:rgba(18,24,27,.97);z-index:1500;align-items:center;justify-content:center;padding:16px;}
+  .live-card{width:100%;max-width:460px;text-align:center;}
+  .live-h{font-family:'Oswald',sans-serif;font-size:18px;display:flex;justify-content:space-between;align-items:center;}
+  .live-zone{font-family:'Oswald',sans-serif;font-size:38px;font-weight:700;color:var(--ball);margin:28px 0 4px;}
+  .live-big{font-family:'JetBrains Mono',monospace;font-size:64px;font-weight:700;color:var(--ball);margin:24px 0 0;}
+  .live-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:28px 0 18px;}
+  .live-btns button{height:120px;border-radius:14px;border:none;font-family:'Oswald',sans-serif;font-size:22px;cursor:pointer;}
+  .live-btns .lz{background:var(--ball);color:var(--ink);}
+  .live-btns .li{background:var(--court);color:var(--chalk);border:2px solid var(--chalk);}
+  .live-btns .lf{background:var(--ink-3);color:var(--danger);border:2px solid var(--danger);}
+  .live-card label{text-align:left;}
+
+  .coach{background:linear-gradient(180deg,rgba(201,217,46,.08),rgba(201,217,46,0) 80%),var(--ink-2);border:1px solid var(--ball);border-radius:var(--r);padding:12px 14px;margin-bottom:12px;}
+  .coach-h{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;padding:0;cursor:pointer;text-align:left;font-size:14px;}
+  .coach-h .sub{margin-left:auto;}
+  .coach .dot{width:9px;height:9px;border-radius:50%;background:var(--ball);}
+  .coach-msg{white-space:pre-wrap;font-size:14px;margin-top:10px;line-height:1.5;}
+  .coach-focus{font-family:'Oswald',sans-serif;color:var(--ball);font-size:16px;margin-top:8px;}
+  .coach-note{display:flex;gap:8px;margin-top:10px;}
+  .coach-note .btn{margin-top:0;flex-shrink:0;}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;}}
+</style>
+</head>
+<body>
+
+<div id="syncOverlay">
+  <div class="sync-card">
+    <h2>MatchMind</h2>
+    <p>Melde dich an, damit iPhone und Mac dieselben Daten sehen.</p>
+    <label for="authEmail">E-Mail</label>
+    <input type="text" id="authEmail" placeholder="du@example.com" autocomplete="email">
+    <label for="authPassword">Passwort</label>
+    <input type="password" id="authPassword" placeholder="mind. 6 Zeichen" autocomplete="current-password">
+    <button class="btn" style="width:100%;" onclick="loginUser()">Anmelden</button>
+    <button class="btn ghost" style="width:100%;margin-top:10px;" onclick="registerUser()">Konto erstellen</button>
+    <div style="text-align:center;margin-top:12px;"><button class="btn link" onclick="resetPassword()">Passwort vergessen?</button></div>
+    <div class="sync-divider">oder</div>
+    <button class="btn ghost" style="width:100%;" onclick="loginWithGoogle()">Mit Google anmelden</button>
+    <div id="syncStatus"></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <header class="top">
+    <h1 class="brand">Match<b>Mind</b></h1>
+    <div class="stats">
+      <div class="stat"><div class="n" id="stWeek">–</div><div class="l">Training</div></div>
+      <div class="stat"><div class="n mt" id="stMental">–</div><div class="l">Mental</div></div>
+      <div class="stat"><div class="n" id="stServe">–</div><div class="l">Serve-Ziel</div></div>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Bereiche">
+    <button data-tab="heute" class="active">Heute</button>
+    <button data-tab="woche">Woche</button>
+    <button data-tab="learnings">Learnings</button>
+    <button data-tab="fortschritt">Fortschritt</button>
+    <button data-tab="match">Match</button>
+    <button data-tab="mehr">Mehr</button>
+  </nav>
+
+  <!-- HEUTE -->
+  <section class="view active" id="view-heute">
+    <div class="daybar">
+      <div><div class="d" id="dayLabel">–</div><div class="sub" id="phaseLabel"></div></div>
+      <div class="navbtns">
+        <button aria-label="Vorheriger Tag" onclick="shiftDay(-1)">‹</button>
+        <button class="t" onclick="goToday()">Heute</button>
+        <button aria-label="Nächster Tag" onclick="shiftDay(1)">›</button>
+      </div>
+    </div>
+    <div id="coachCard"></div>
+    <div id="readiness"></div>
+    <div id="matchBanner"></div>
+    <div id="courtWrap"></div>
+    <div class="timeline" id="timeline"></div>
+    <div class="pins" id="pins"></div>
+  </section>
+
+  <!-- WOCHE -->
+  <section class="view" id="view-woche">
+    <div class="daybar">
+      <div><div class="d" id="weekLabel">–</div><div class="sub" id="weekPhase"></div></div>
+      <div class="navbtns">
+        <button aria-label="Vorherige Woche" onclick="shiftWeek(-1)">‹</button>
+        <button class="t" onclick="weekAnchor=null;renderWoche()">Diese</button>
+        <button aria-label="Nächste Woche" onclick="shiftWeek(1)">›</button>
+      </div>
+    </div>
+    <div class="weekgrid" id="weekGrid"></div>
+    <h2 class="sec">Dein Trainerteam</h2>
+    <div class="card team" id="teamList"></div>
+    <h2 class="sec">Weg zur Saison</h2>
+    <div class="roadmap" id="roadmap"></div>
+  </section>
+
+  <!-- LEARNINGS -->
+  <section class="view" id="view-learnings">
+    <div class="add-row">
+      <textarea id="lrnInput" placeholder="Neues Learning – wird automatisch einsortiert"></textarea>
+      <button class="btn" onclick="addFromInput()">Speichern</button>
+    </div>
+    <input type="search" id="lrnSearch" placeholder="Suchen" oninput="renderLearnings()" style="margin-top:10px;">
+    <div id="lrnWrap"></div>
+  </section>
+
+  <!-- FORTSCHRITT -->
+  <section class="view" id="view-fortschritt">
+    <h2 class="sec" style="margin-top:0">Meilensteine</h2>
+    <div class="card" id="milestones"></div>
+    <h2 class="sec">Belastung & Bereitschaft</h2>
+    <div class="card"><div id="loadBox"></div><div id="wellBox" style="margin-top:14px"></div></div>
+    <h2 class="sec">Tests</h2>
+    <div class="tests" id="testsGrid"></div>
+    <details class="box"><summary>Eigenen Test anlegen</summary><div>
+      <div class="row2">
+        <div><label for="ntName">Name</label><input type="text" id="ntName" placeholder="z. B. Kick 20 auf RH-Ziel"></div>
+        <div><label for="ntCat">Bereich</label><select id="ntCat"></select></div>
+      </div>
+      <label for="ntKind">Art</label>
+      <select id="ntKind"><option value="zones">Ziel-Test (Bälle auf Zonen)</option><option value="values">Messwerte (Zeit, Zahl, Note)</option></select>
+      <label for="ntLines">Eine Zone bzw. ein Messwert pro Zeile</label>
+      <textarea id="ntLines" placeholder="Deuce T 10&#10;Spider-Run (s) -    ← Minus: niedriger ist besser"></textarea>
+      <button class="btn" onclick="createTest()">Test anlegen</button>
+    </div></details>
+    <h2 class="sec">Videos</h2>
+    <div class="card">
+      <div class="row2"><div><label for="vCat">Bereich</label><select id="vCat"></select></div><div><label for="vDate">Datum</label><input type="date" id="vDate"></div></div>
+      <label for="vUrl">Link</label><input type="text" id="vUrl" placeholder="Fotos-App → Teilen → iCloud-Link kopieren">
+      <label for="vNote">Was ist zu sehen?</label><input type="text" id="vNote" placeholder="z. B. Kick mit neuem Toss">
+      <button class="btn" onclick="addVideo()">Video speichern</button>
+      <div id="videoList" style="margin-top:14px"></div>
+    </div>
+  </section>
+
+  <!-- MATCH -->
+  <section class="view" id="view-match">
+    <h2 class="sec" style="margin-top:0">Checkliste</h2>
+    <div class="cl-add"><input type="text" id="clInput" placeholder="z. B. Vor dem 2. Aufschlag tief ausatmen"><button class="btn" onclick="addChecklistItem()">Hinzufügen</button></div>
+    <div id="checklistFull" style="margin-top:6px;"></div>
+    <button class="btn link" onclick="resetChecklist()">Alle Haken entfernen</button>
+    <h2 class="sec">Protokolle & Konzepte</h2>
+    <div id="protocols"></div>
+  </section>
+
+  <!-- MEHR -->
+  <section class="view" id="view-mehr">
+    <h2 class="sec" style="margin-top:0">Coach-Verbindung</h2>
+    <div class="card" id="coachSettings"></div>
+    <h2 class="sec">Apple Kalender</h2>
+    <div class="card">
+      <a class="btn" style="display:inline-block;text-decoration:none;margin-top:0" id="webcalLink" href="#">Kalender abonnieren</a>
+      <p class="sub" style="margin:10px 0 0">Am Mac: Kalender → Ablage → Neues Kalenderabonnement → <code class="k host-ics">…/training.ics</code>, Ort iCloud, stündlich.</p>
+    </div>
+    <h2 class="sec">Apple Notizen → Learnings</h2>
+    <div class="card">
+      <ol class="steps">
+        <li><b>Notizen suchen</b> – Ordner ist MatchMind</li>
+        <li><b>Text kombinieren</b> – Neue Zeilen</li>
+        <li><b>URL codieren</b></li>
+        <li><b>Text</b> – <code class="k host-inbox">…/#inbox=</code> + URL-codierter Text</li>
+        <li><b>URLs öffnen</b></li>
+      </ol>
+      <p class="sub" style="margin:8px 0 0">Zeilen wie <code class="k">Serve:</code> oder <code class="k">#mental</code> ordnen alles darunter zu. Doppelte werden erkannt.</p>
+    </div>
+    <h2 class="sec">Konto</h2>
+    <div class="card">
+      <p class="sub" style="margin-top:0">Angemeldet als <b id="currentUserEmail" style="color:var(--chalk)">–</b></p>
+      <div id="emailVerifyNotice" style="display:none;font-size:13px;color:var(--lift);margin-bottom:10px;"></div>
+      <button class="btn ghost small" onclick="logoutUser()">Abmelden</button>
+    </div>
+    <h2 class="sec">Backup</h2>
+    <div class="card">
+      <button class="btn ghost small" onclick="exportBackup()">Backup herunterladen</button>
+      <label style="margin-top:16px;">Ergänzen (hängt an, ersetzt nichts)</label>
+      <input type="file" accept="application/json" onchange="importBackup(this, false)">
+      <label>Wiederherstellen (überschreibt alles)</label>
+      <input type="file" accept="application/json" onchange="importBackup(this, true)">
+      <p class="sub" id="archiveInfo" style="margin:12px 0 0;"></p>
+    </div>
+  </section>
+</div>
+
+<div id="liveOverlay" style="display:none"></div>
+<script>
+// ============================================================
+// Kategorien & automatische Zuordnung
+// ============================================================
+const CATS = [
+  {k:'serve', l:'Serve', c:'#C9D92E', kw:['aufschlag','aufschläg','serve','serven','servier','toss','kick','doppelfehler','first serve','second serve','1st','2nd','plus one','plus 1','serve+1']},
+  {k:'return', l:'Return', c:'#E0B341', kw:['return']},
+  {k:'vorhand', l:'Vorhand', c:'#E8833A', kw:['vorhand','forehand','vh']},
+  {k:'rueckhand', l:'Rückhand', c:'#C9663E', kw:['rückhand','backhand','rh','brachland']},
+  {k:'netz', l:'Netz & Variation', c:'#4EC3B4', kw:['netz','volley','smash','stopp','stops','drop','serve & volley','mix it','nix it','variation','variier','variante']},
+  {k:'footwork', l:'Footwork', c:'#6CC36B', kw:['footwork','beinarbeit','steps','split','beweg','movement','stay low','low bleiben','schneller als','weight transfer','weighttransfer','gewichts','positionier','füße','feet']},
+  {k:'taktik', l:'Taktik & Shot Choice', c:'#4E8FE8', kw:['shot choice','shotchoice','shot choice','cross','line rule','linien regel','linie','pattern','gegner','margin','margen','depth','tiefe','tief','deep','angreif','attack','kurze bäll','kurz wird','bestraf','punish','game plan','schach','taktik','grind','antizip','lese','punkte aufbauen']},
+  {k:'mental', l:'Mental', c:'#B48CE8', kw:['mental','positiv','fokus','focus','spaß','druck','pressure','angst','nervös','confident','vertrau','glaube','believe','im jetzt','lächel','delusional','enjoy','zweifel','selbstvertrauen','genieß']},
+  {k:'reset', l:'Mental-Reset', c:'#8E9C9A', kw:['reset','atmen','atmung','atem','breath','innehalten','inne halten','zwischen den punkt','ritual','routine','mentale recovery','mental recovery','beruhig','distanz','take distance']},
+  {k:'fitness', l:'Fitness', c:'#D0654A', kw:['gym','ausdauer','intervall','sprint','kraft','sprung','sprünge','plyo','sled','rad ','radfahren','bike','laufen','running','crossfit','athletik','workout','squat','reaktion']},
+  {k:'recovery', l:'Recovery', c:'#7FA8C9', kw:['recovery','dehn','mobility','schlaf','stretch','boots','blackroll','massag','physio','spagat','verletz','insury','injury','schulter','rücken','elektrolyt','magnesium']},
+  {k:'equipment', l:'Equipment', c:'#A89F8A', kw:['saite','strings','string','tension','bespann','schläger','griff']},
+  {k:'allgemein', l:'Allgemein', c:'#5E6B67', kw:[]}
+];
+const CAT = Object.fromEntries(CATS.map(c=>[c.k,c]));
+const TAG_ALIASES = {serve:'serve',aufschlag:'serve',return:'return',vh:'vorhand',vorhand:'vorhand',forehand:'vorhand',rh:'rueckhand','rückhand':'rueckhand',rueckhand:'rueckhand',backhand:'rueckhand',netz:'netz',volley:'netz',variation:'netz',footwork:'footwork',fw:'footwork',beinarbeit:'footwork',taktik:'taktik',shotchoice:'taktik',mental:'mental',reset:'reset',fitness:'fitness',gym:'fitness',recovery:'recovery',mobility:'recovery',equipment:'equipment',saiten:'equipment',allgemein:'allgemein'};
+const KW_RE = CATS.map(c=>({k:c.k, res:c.kw.map(w=> new RegExp('(^|[^a-zäöüß0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'))}));
+
+function tagCategory(text){
+  const m = text.match(/#([a-zäöüß]+)/i);
+  return m ? (TAG_ALIASES[m[1].toLowerCase()]||null) : null;
+}
+function classify(text, fallback){
+  const tagged = tagCategory(text); if(tagged) return tagged;
+  let best=null, bestScore=0;
+  for(const c of KW_RE){
+    let s=0; for(const re of c.res) if(re.test(text)) s++;
+    if(s>bestScore){ best=c.k; bestScore=s; }
+  }
+  return best || fallback || 'allgemein';
+}
+function normKey(t){ return t.toLowerCase().replace(/#[a-zäöüß]+/g,'').replace(/[^a-z0-9äöüß]+/g,' ').trim(); }
+function cleanLine(l){
+  return l.replace(/^[\s ]*([*•·\-–—]+>?|\d+[.)]|☐|☑|✓|✔)?\s*/,'').replace(/^—>\s*/,'').trim();
+}
+// Zerlegt Text (z.B. aus Apple Notizen) in einzelne Learnings mit Kategorie
+function parseLearnings(raw, fallbackCat){
+  const out=[]; let ctx=null;
+  for(const rawLine of String(raw).split(/\r?\n/)){
+    const line = cleanLine(rawLine);
+    if(!line){ ctx=null; continue; }
+    if(line.replace(/[.…!?\s]/g,'').length<3) continue;
+    const isTagOnly = /^#[a-zäöüß]+$/i.test(line);
+    const isHeading = isTagOnly || (/:$/.test(line) && line.length<=32);
+    if(isHeading){
+      const c = tagCategory(line) || classify(line, null);
+      if(c && c!=='allgemein'){ ctx=c; continue; }
+    }
+    const cat = tagCategory(line) || ctx || classify(line, fallbackCat);
+    const text = line.replace(/\s*#[a-zäöüß]+/gi,'').trim();
+    if(text.length<3) continue;
+    out.push({text, cat});
+  }
+  return out;
+}
+
+// ============================================================
+// Zustand
+// ============================================================
+let learnings=[], tests=[], planLog={}, checklist=[], videos=[], rules={}, planOverrides={}, customSlots={}, wellness={};
+let raw = {}; // komplettes Dokument (inkl. Legacy-Felder) für Backup
+let plan = null;
+let chartInstances = {};
+let idCounter = 0;
+let serverReady = false, setupDone = false, pendingInbox = null;
+let lrnFilter = 'alle';
+let viewDate = null;
+
+function uid(p){ idCounter++; return p+'_'+Date.now().toString(36)+'_'+idCounter; }
+function pad(n){ return n<10?'0'+n:''+n; }
+function isoDate(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function today(){ return isoDate(new Date()); }
+function parseISO(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function addDays(d,n){ const r=new Date(d); r.setDate(r.getDate()+n); return r; }
+function startOfWeek(d){ const r=new Date(d); r.setDate(r.getDate()-((r.getDay()+6)%7)); r.setHours(0,0,0,0); return r; }
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const WD_LONG=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const MONTHS=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+function toast(msg){
+  document.querySelectorAll('.toast').forEach(x=>x.remove());
+  const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 3200);
+}
+
+// ============================================================
+// Firebase
+// ============================================================
+const CFG = window.MATCHMIND_CONFIG || {};
+const FIREBASE_CONFIG = CFG.firebase || {};
+const APP_HOST = CFG.host || location.host;
+let db=null, auth=null, cloudDocRef=null, unsubscribeSnapshot=null;
+
+function setAuthStatus(msg,isError){ const el=document.getElementById('syncStatus'); if(el){ el.textContent=msg; el.className=isError?'error':''; } }
+function translateAuthError(e){
+  const map={
+    'auth/email-already-in-use':'Diese E-Mail ist schon registriert – nutze „Anmelden“.',
+    'auth/invalid-email':'Ungültige E-Mail-Adresse.',
+    'auth/weak-password':'Passwort zu schwach (mindestens 6 Zeichen).',
+    'auth/user-not-found':'Kein Konto mit dieser E-Mail gefunden.',
+    'auth/wrong-password':'Falsches Passwort.',
+    'auth/invalid-credential':'E-Mail oder Passwort falsch.',
+    'auth/too-many-requests':'Zu viele Versuche – kurz warten und erneut probieren.',
+    'auth/missing-email':'Bitte zuerst eine E-Mail-Adresse eintragen.'
+  };
+  return map[e.code] || ('Fehler: '+(e.message||e.code||'unbekannt'));
+}
+async function registerUser(){
+  const email=document.getElementById('authEmail').value.trim(), pw=document.getElementById('authPassword').value;
+  if(!email||!pw){ setAuthStatus('Bitte E-Mail und Passwort eingeben.',true); return; }
+  if(pw.length<6){ setAuthStatus('Passwort muss mindestens 6 Zeichen haben.',true); return; }
+  setAuthStatus('Konto wird erstellt…');
+  try{ const cred=await auth.createUserWithEmailAndPassword(email,pw); await cred.user.sendEmailVerification(); setAuthStatus('Konto erstellt – Bestätigungsmail ist unterwegs.'); }
+  catch(e){ setAuthStatus(translateAuthError(e),true); }
+}
+async function loginUser(){
+  const email=document.getElementById('authEmail').value.trim(), pw=document.getElementById('authPassword').value;
+  if(!email||!pw){ setAuthStatus('Bitte E-Mail und Passwort eingeben.',true); return; }
+  setAuthStatus('Melde an…');
+  try{ await auth.signInWithEmailAndPassword(email,pw); setAuthStatus(''); }catch(e){ setAuthStatus(translateAuthError(e),true); }
+}
+async function loginWithGoogle(){
+  setAuthStatus('Weiterleitung zu Google…');
+  try{ await auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider()); }catch(e){ setAuthStatus(translateAuthError(e),true); }
+}
+async function resendVerification(){ try{ await auth.currentUser.sendEmailVerification(); alert('Bestätigungsmail wurde erneut verschickt.'); }catch(e){ alert(translateAuthError(e)); } }
+async function resetPassword(){
+  const email=document.getElementById('authEmail').value.trim();
+  if(!email){ setAuthStatus('Trag zuerst deine E-Mail ein, dann nochmal tippen.',true); return; }
+  try{ await auth.sendPasswordResetEmail(email); setAuthStatus('E-Mail zum Zurücksetzen wurde verschickt.'); }catch(e){ setAuthStatus(translateAuthError(e),true); }
+}
+function logoutUser(){ if(!confirm('Wirklich abmelden?')) return; if(unsubscribeSnapshot) unsubscribeSnapshot(); auth.signOut(); }
+
+function applyData(data){
+  raw = data || {};
+  learnings = raw.learnings || [];
+  tests = raw.tests || [];
+  planLog = raw.planLog || {};
+  checklist = raw.checklist || [];
+  videos = raw.videos || [];
+  rules = raw.rules || {};
+  planOverrides = raw.planOverrides || {};
+  customSlots = raw.customSlots || {};
+  coachToken = raw.coachToken || null;
+  coachSessions = raw.coachSessions || {};
+  coachApplied = raw.coachApplied || [];
+  coachMsgs = raw.coachMsgs || [];
+  coachNotes = raw.coachNotes || [];
+  wellness = raw.wellness || {};
+}
+function startRealtimeSync(){
+  unsubscribeSnapshot = cloudDocRef.onSnapshot({includeMetadataChanges:true}, snap=>{
+    applyData(snap.exists ? snap.data() : {});
+    if(!snap.metadata.fromCache) serverReady = true;
+    renderAll();
+    maybeSetup();
+    if(serverReady){ startCoach(); scheduleCoachPush(); }
+  }, err=> console.error('Sync-Fehler:', err));
+}
+// Ein einziger atomarer Write für alle übergebenen Felder (siehe Bug-Historie: nie mehrere saveKey hintereinander).
+function saveFields(fields){
+  if(!('coachApplied' in fields)) setTimeout(()=>scheduleCoachPush(),0);
+  return cloudDocRef.set(Object.assign({}, fields, {updatedAt:new Date().toISOString()}), {merge:true})
+    .catch(e=>{ console.error('Speichern fehlgeschlagen', e); alert('Speichern ist fehlgeschlagen – prüfe deine Internetverbindung.'); });
+}
+// ============================================================
+// Coach-Verbindung: App spiegelt Daten nach coach/{code}; der tägliche Coach-Check
+// (Claude) liest sie, wertet aus und schreibt „out“ zurück. Die App wendet das einmal an.
+// ============================================================
+let coachToken=null, coachSessions={}, coachApplied=[], coachMsgs=[], coachNotes=[];
+let coachUnsub=null, coachPushTimer=null, coachLastPush=0;
+function coachRef(){ return coachToken ? db.collection('coach').doc(coachToken) : null; }
+function connectCoach(){
+  const v=(document.getElementById('coachCode').value||'').trim().toLowerCase();
+  if(!/^[a-f0-9]{40}$/.test(v)){ alert('Der Code hat 40 Zeichen (0–9, a–f). Bitte genau so einfügen.'); return; }
+  coachToken=v; saveFields({coachToken:v}); startCoach(); scheduleCoachPush(true); renderCoach(); toast('Coach verbunden');
+}
+function disconnectCoach(){
+  if(!confirm('Coach-Verbindung trennen?')) return;
+  if(coachUnsub) coachUnsub(); coachUnsub=null; coachToken=null; saveFields({coachToken:null}); renderCoach();
+}
+function startCoach(){
+  if(coachUnsub || !coachToken || !db) return;
+  coachUnsub = coachRef().onSnapshot(snap=>{
+    const d = snap.exists ? snap.data() : {};
+    if(d.out){ try{ applyCoach(JSON.parse(d.out)); }catch(e){ console.warn('Coach-Antwort unlesbar', e); } }
+  }, err=>console.warn('Coach-Sync', err));
+}
+function scheduleCoachPush(now){
+  if(!coachToken || !serverReady) return;
+  clearTimeout(coachPushTimer);
+  coachPushTimer=setTimeout(pushCoach, now?500:8000);
+}
+function pushCoach(){
+  const ref=coachRef(); if(!ref) return;
+  ref.set({snap: JSON.stringify(buildCoachSnap()), updatedAt:new Date().toISOString()}, {merge:true})
+    .then(()=>{ coachLastPush=Date.now(); renderCoach(); }).catch(e=>console.warn('Coach-Push', e));
+}
+function buildCoachSnap(){
+  const days={};
+  for(let i=-14;i<=7;i++){
+    const iso=isoDate(addDays(new Date(),i)); const p=dayPlan(iso); if(!p) continue;
+    days[iso]=p.slots.map(s=>{ const lg=logOf(iso,s.code); return {code:s.code, id:s.id, title:s.title, time:s.time, dur:s.dur, done:!!lg.done, rpe:Number(lg.rpe)||null, custom:!!s.custom, type:s.ctype||null, note:s.custom?s.focus:undefined, overridden:!!s.overridden}; });
+  }
+  const well={}; for(let i=-14;i<=0;i++){ const iso=isoDate(addDays(new Date(),i)); if(wellness[iso]) well[iso]=wellness[iso]; }
+  return {
+    v:1, generated:new Date().toISOString(), today:today(), phase:(dayPlan(today())||{}).phase||null,
+    days, wellness:well,
+    learnings: learnings.map(l=>({id:l.id, text:l.text, cat:l.cat, n:l.n||1, pinned:!!l.pinned, date:l.date, source:l.source})),
+    rules, checklist: checklist.map(c=>c.text),
+    tests: tests.map(t=>({name:t.name, kind:t.kind, zones:t.zones?t.zones.map(z=>z.name):undefined, metrics:t.metrics?t.metrics.map(m=>m.name):undefined,
+      results: sortedResults(t).slice(-4).map(r=>t.kind==='zones'?{date:r.date, ...zoneTotals(t,r), z:r.z}:{date:r.date, v:r.v})})),
+    videos: videos.slice(0,10).map(v=>({date:v.date, cat:v.cat, note:v.note})),
+    notesToCoach: coachNotes.slice(0,15), applied: coachApplied.slice(-5), coachSessions: Object.keys(coachSessions)
+  };
+}
+// Coach-Antwort anwenden – einmal pro id, alles in einem atomaren Write
+function applyCoach(out){
+  if(!out || !out.id || coachApplied.includes(out.id)) return;
+  const L=learnings.map(l=>({...l})); let R={...rules}; const ov={}; const cs={};
+  const find=id=>L.find(l=>l.id===id);
+  (out.actions||[]).forEach(a=>{ try{
+    if(a.type==='mergeLearnings'){ const k=find(a.keep); if(!k) return; let n=k.n||1;
+      (a.remove||[]).forEach(id=>{ const i=L.findIndex(l=>l.id===id); if(i>=0 && id!==a.keep){ n+=(L[i].n||1); if(L[i].pinned) k.pinned=true; L.splice(i,1); } });
+      k.n=n; if(a.text){ k.text=a.text; k.key=normKey(a.text); } }
+    else if(a.type==='editLearning'){ const l=find(a.id); if(!l) return; if(a.text){ l.text=a.text; l.key=normKey(a.text); } if(a.cat&&CAT[a.cat]) l.cat=a.cat; if(typeof a.pinned==='boolean') l.pinned=a.pinned; }
+    else if(a.type==='addLearning'){ if(!a.text||findSimilar(a.text,a.cat,L)) return; L.unshift({id:uid('l'), text:a.text, cat:CAT[a.cat]?a.cat:'allgemein', date:today(), source:'coach', key:normKey(a.text), n:1, ...(a.pinned?{pinned:true}:{})}); }
+    else if(a.type==='setRules'){ if(CAT[a.cat] && Array.isArray(a.rules)) R[a.cat]=a.rules.slice(0,6); }
+    else if(a.type==='addSession'){ const s=a.session; if(s&&s.id&&s.title&&Array.isArray(s.blocks)) cs[s.id]=Object.assign({cat:'allgemein', dur:60, cue:'', focus:''}, s); }
+    else if(a.type==='override'){ if(a.date && a.code && (a.session===null || typeof a.session==='string')) ov[a.date+'_'+a.code]=a.session; }
+  }catch(e){ console.warn('Coach-Aktion übersprungen', a, e); } });
+  const msg={id:out.id, date:out.date||today(), message:String(out.message||''), focus:String(out.focus||'')};
+  learnings=L; rules=R; Object.assign(planOverrides, ov); Object.assign(coachSessions, cs);
+  coachApplied=coachApplied.concat([out.id]).slice(-30); coachMsgs=[msg].concat(coachMsgs.filter(m=>m.id!==msg.id)).slice(0,10);
+  const fields={learnings, rules, coachApplied, coachMsgs};
+  if(Object.keys(cs).length) fields.coachSessions=coachSessions;
+  if(Object.keys(ov).length) fields.planOverrides=ov;
+  saveFields(fields); renderAll(); toast('Neuer Coach-Check');
+}
+function sendCoachNote(){
+  const el=document.getElementById('coachNote'); const t=el.value.trim(); if(!t) return;
+  coachNotes=[{date:today(), text:t}].concat(coachNotes).slice(0,30); saveFields({coachNotes}); el.value=''; toast('Geht an den nächsten Coach-Check'); renderCoach();
+}
+let coachOpen=true;
+function renderCoach(){
+  const box=document.getElementById('coachCard'); const set=document.getElementById('coachSettings');
+  if(box){
+    const m=coachMsgs[0]; const fresh = m && (parseISO(today())-parseISO(m.date))/864e5<=2;
+    box.innerHTML = !coachToken ? '' : `<div class="coach ${coachOpen?'open':''}">
+      <button class="coach-h" onclick="coachOpen=!coachOpen;renderCoach()"><span class="dot"></span><b>Coach-Check</b><span class="sub">${m?(fresh?m.date:'letzter: '+m.date):'kommt morgen früh'}</span></button>
+      ${coachOpen?`${m&&fresh?`<div class="coach-msg">${escapeHtml(m.message)}</div>${m.focus?`<div class="coach-focus">Fokus: ${escapeHtml(m.focus)}</div>`:''}`:''}
+      <div class="coach-note"><input type="text" id="coachNote" placeholder="Nachricht an den Coach – z. B. Schulter zwickt, Samstag Match"><button class="btn small" onclick="sendCoachNote()">Senden</button></div>
+      ${coachNotes.length&&coachNotes[0].date===today()?`<p class="sub" style="margin:6px 0 0">Heute gesendet: ${escapeHtml(coachNotes[0].text)}</p>`:''}`:''}
+    </div>`;
+  }
+  if(set){
+    set.innerHTML = coachToken
+      ? `<p class="sub" style="margin-top:0">Verbunden. Täglich früh wertet dein Coach-Team alles aus. ${coachLastPush?'Daten zuletzt gesendet: '+new Date(coachLastPush).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):''}</p>
+         ${coachMsgs.slice(0,5).map(m=>`<details class="proto-mini"><summary>${m.date}</summary><div style="white-space:pre-wrap;margin-top:6px">${escapeHtml(m.message)}</div></details>`).join('')}
+         <button class="btn link" onclick="disconnectCoach()">Trennen</button>`
+      : `<p class="sub" style="margin-top:0">Code aus dem Chat mit Claude einfügen.</p>
+         <div class="cl-add"><input type="text" id="coachCode" placeholder="40-stelliger Code" autocomplete="off"><button class="btn" onclick="connectCoach()">Verbinden</button></div>`;
+  }
+}
+
+
+// ============================================================
+// Einmalige Einrichtung: Learnings aus alten Notizen + Standard-Tests
+// (erst wenn der Server-Stand da ist, damit nichts doppelt oder überschrieben wird)
+// ============================================================
+const PRESET_TESTS = [
+  {name:'Serve-Test 40', cat:'serve', kind:'zones', zones:[['1st Deuce T',5],['1st Deuce Wide',5],['1st Ad T',5],['1st Ad Wide',5],['Kick (2nd)',10],['Slice (2nd)',10]],
+    protocol:['Zielzonen 1,5 × 1,5 m in den Ecken (T und Wide) mit Cones markieren.','2. Aufschlag: Zielzone = hinteres Drittel auf der Rückhand.','Volle Routine vor jedem Ball, erster Aufschlag im Match-Tempo.','Am Platz den Live-Modus nutzen. Einmal pro Woche, gleiche Bedingungen.']},
+  {name:'Grundschlag-Tiefe 40', cat:'vorhand', kind:'zones', zones:[['VH cross',10],['VH inside-out',10],['RH cross',10],['RH longline',10]],
+    protocol:['Ballmaschine: mittleres Tempo, Topspin, auf die Grundlinie.','Ziel = hinter der Servicelinie und 1 m innerhalb der Seitenlinie.','Im Feld = Ball drin. Jeder Ball mit Match-Intensität.']},
+  {name:'Angriff & Netz 20', cat:'netz', kind:'zones', zones:[['VH-Angriff + Volley',10],['RH-Angriff + Volley',10]],
+    protocol:['Ballmaschine: kurzer Ball, dann ein Passierball.','Im Feld = Angriffsball drin. Ziel = Volley in die offene Ecke, Punkt beendet.']},
+  {name:'Return 2. Aufschlag 20', cat:'return', kind:'zones', zones:[['Deuce',10],['Ad',10]],
+    protocol:['Partner oder Ballmaschine mit Kick.','Ziel = tief, hinter der Servicelinie. Ein Schritt rein, durchschwingen.']},
+  {name:'Rally-Toleranz', cat:'taktik', kind:'values', metrics:[['VH cross am Stück','high'],['RH cross am Stück','high']],
+    protocol:['Ballmaschine oder Partner, cross.','Nur Bälle hinter der Servicelinie zählen. Bester von 3 Versuchen.']},
+  {name:'Serve-Speed', cat:'serve', kind:'values', metrics:[['Ø 1. Aufschlag (km/h)','high'],['Max (km/h)','high'],['Ø Kick (km/h)','high']],
+    protocol:['Mit SwingVision oder Radar messen.','10 erste und 10 Kick-Aufschläge, Durchschnitt eintragen.']},
+  {name:'Athletik-Tests', cat:'fitness', kind:'values', metrics:[['Spider-Run (s)','low'],['5-10-5 (s)','low'],['20 m Sprint (s)','low'],['CMJ Sprunghöhe (cm)','high'],['Med-Ball Rotationswurf (m)','high'],['Yo-Yo IR1 (Level)','high']],
+    protocol:['Alle 4 Wochen, ausgeruht, nach dem Warm-up.','Spider-Run: 5 Bälle auf der Grundlinie / T-Linie, aus der Mitte holen und zurück.','5-10-5: Pro-Agility-Test, bester von 2.','CMJ: Sprung aus dem Stand, z. B. mit der App „My Jump“.','Med-Ball 3 kg: seitlicher Wurf, bester von 3 pro Seite.']},
+  {name:'Match-Statistik', cat:'mental', kind:'values', metrics:[['Doppelfehler','low'],['1. Aufschlag %','high'],['1. Satz gewonnen (1/0)','high'],['Mental-Note 1–10','high']],
+    protocol:['Nach jedem Match, 30 Sekunden.','Werte aus SwingVision oder vom Teamkollegen mitzählen lassen.']},
+  {name:'Mental-Check', cat:'reset', kind:'values', metrics:[['Abschweifungen beim Atemzählen','low'],['Präsenz 1–10','high'],['Ruhe unter Druck 1–10','high']],
+    protocol:['Sonntag nach dem Wochen-Review.','Abschweifungen: Zahl aus der letzten Atem-Session.']},
+];
+function buildPresetTests(names){
+  return PRESET_TESTS.filter(p=>!names || names.includes(p.name)).map(p=>JSON.parse(JSON.stringify({
+    id: uid('t'), name:p.name, cat:p.cat, kind:p.kind, protocol:p.protocol||[], createdDate: today(),
+    zones: p.zones ? p.zones.map(([name,n])=>({name,n})) : undefined,
+    metrics: p.metrics ? p.metrics.map(([name,better])=>({name,better})) : undefined,
+    results: []
+  })));
+}
+// Alte MatchMind-Inhalte (Notizen, Trainingseinheiten, Matches, Check-ins) als Learnings übernehmen.
+// Ähnlichkeit: Wörter ohne Füllwörter, grob gestemmt, gleiche Kategorie
+const STOP = new Set('der die das den dem des und oder aber mit ohne ein eine einen einem einer im in am an auf aus zu zum zur nicht nie immer mehr viel noch auch ich du er mich mir dich dir dein deine mein meine es ist sind sein bei beim von vom für als wie wenn dann so nur sehr ganz gut einfach mal ab bis nach vor über unter dass weil man the a an to and of be is it on for my your you i in at with'.split(' '));
+function stemTok(w){ return w.length>5 ? w.replace(/(ungen|ung|en|er|es|em|e|n|s)$/,'') : w; }
+function toks(t){ return new Set(String(t).toLowerCase().replace(/#[a-zäöüß]+/g,'').split(/[^a-z0-9äöüß]+/).filter(w=>w.length>2 && !STOP.has(w)).map(stemTok)); }
+function similar(a,b){
+  const A=toks(a), B=toks(b); if(!A.size||!B.size) return false;
+  let inter=0; A.forEach(x=>{ if(B.has(x)) inter++; });
+  const minS=Math.min(A.size,B.size), uni=A.size+B.size-inter;
+  if(minS<2) return inter===minS && minS===Math.max(A.size,B.size);
+  return inter/minS>=0.6 && inter/uni>=0.34;
+}
+function findSimilar(text, cat, list){
+  const key=normKey(text);
+  return (list||learnings).find(l=> l.key===key || (l.cat===cat && similar(l.text, text)));
+}
+async function maybeSetup(){
+  if(setupDone || !serverReady) return;
+  setupDone = true;
+  const fields = {};
+  // Tests: Profi-Testbatterie ergänzen, ungenutzte alte Presets entfernen
+  if(!raw.testsV2){
+    const oldUnused = ['Vorhand-Tiefe 20','Rückhand-Tiefe 20','Volley 20','Fitness-Tests'];
+    tests = tests.filter(t=>!(oldUnused.includes(t.name) && !(t.results||[]).length));
+    const have = new Set(tests.map(t=>t.name));
+    tests.forEach(t=>{ const p=PRESET_TESTS.find(x=>x.name===t.name); if(p && !t.protocol) t.protocol=p.protocol; });
+    tests = tests.concat(buildPresetTests(PRESET_TESTS.map(p=>p.name).filter(n=>!have.has(n))));
+    fields.tests = tests; fields.testsV2 = true;
+  }
+  // Learnings: kuratierte Fassung aller Notizen, Ähnliches zusammenführen
+  if(!raw.curatedV1){
+    try{
+      const res = await fetch('learnings.json', {cache:'no-cache'}); const cur = await res.json();
+      const keep = learnings.filter(l=> l.source!=='alt' && !String(l.id).startsWith('l_import_'));
+      const merged = cur.items.map(c=>({id:c.id, text:c.text, cat:c.cat, date:today(), source:'kern', key:normKey(c.text), n:1, ...(c.pinned?{pinned:true}:{})}));
+      keep.forEach(l=>{ const hit=findSimilar(l.text, l.cat, merged); if(hit){ hit.n=(hit.n||1)+(l.n||1); if(l.pinned) hit.pinned=true; } else merged.push(l); });
+      learnings = merged; fields.learnings = learnings; fields.curatedV1 = true; fields.legacyV2 = true; fields.learningsMigrated = true;
+    }catch(e){ console.warn('learnings.json nicht geladen', e); }
+  }
+  if(Object.keys(fields).length) saveFields(fields);
+  processInbox();
+  renderAll();
+}
+// ============================================================
+// Inbox (Apple Notizen über Kurzbefehl → #inbox=…)
+// ============================================================
+function captureInbox(){
+  const h = location.hash;
+  if(h.startsWith('#inbox=')){
+    try{ pendingInbox = decodeURIComponent(h.slice(7)); }catch(e){ pendingInbox = h.slice(7); }
+    try{ sessionStorage.setItem('mm_inbox', pendingInbox); }catch(e){}
+    history.replaceState(null,'',location.pathname+'#learnings');
+  } else {
+    try{ pendingInbox = sessionStorage.getItem('mm_inbox'); }catch(e){}
+  }
+}
+function processInbox(){
+  if(!pendingInbox || !serverReady) return;
+  const text = pendingInbox; pendingInbox = null;
+  try{ sessionStorage.removeItem('mm_inbox'); }catch(e){}
+  const r = addLearningsFromText(text, null, 'notizen');
+  switchTab('learnings');
+  toast(r.added ? `${r.added} neue Learnings einsortiert${r.dupes?` · ${r.dupes} mit Bestehendem zusammengeführt`:''}` : (r.dupes?`${r.dupes} mit Bestehendem zusammengeführt`:'Nichts Neues.'));
+}
+
+// ============================================================
+// Learnings
+// ============================================================
+function addLearningsFromText(text, fallbackCat, source){
+  const items = parseLearnings(text, fallbackCat);
+  let added=0, merged=0; const fresh=[];
+  items.forEach(it=>{
+    const hit = findSimilar(it.text, it.cat, fresh.concat(learnings));
+    if(hit){ hit.n=(hit.n||1)+1; hit.last=today(); merged++; return; }
+    added++;
+    fresh.push({id:uid('l'), text:it.text, cat:it.cat, date:today(), source:source||'app', key:normKey(it.text), n:1});
+  });
+  if(added||merged){ learnings = fresh.concat(learnings); saveFields({learnings}); renderAll(); }
+  return {added, dupes:merged};
+}
+function addFromInput(){
+  const el=document.getElementById('lrnInput');
+  if(!el.value.trim()) return;
+  const r = addLearningsFromText(el.value, null, 'app');
+  el.value='';
+  toast(r.added ? `${r.added} einsortiert${r.dupes?` · ${r.dupes} zusammengeführt`:''}` : 'Mit Bestehendem zusammengeführt.');
+}
+function setLearningCat(id, cat){ const l=learnings.find(x=>x.id===id); if(!l) return; l.cat=cat; l.manual=true; saveFields({learnings}); renderAll(); }
+function togglePin(id){ const l=learnings.find(x=>x.id===id); if(!l) return; l.pinned=!l.pinned; saveFields({learnings}); renderAll(); }
+function deleteLearning(id){ if(!confirm('Learning löschen?')) return; learnings=learnings.filter(x=>x.id!==id); saveFields({learnings}); renderAll(); }
+function setLrnFilter(k){ lrnFilter=k; renderLearnings(); }
+
+function lrnItemHtml(l){
+  const opts = CATS.map(c=>`<option value="${c.k}" ${c.k===l.cat?'selected':''}>${c.l}</option>`).join('');
+  return `<div class="lrn ${l.pinned?'pinned':''}">
+    <div><div class="t" data-lid="${l.id}" onclick="editLearning('${l.id}')">${escapeHtml(l.text)}</div>${(l.n||1)>1?`<span class="count" title="So oft notiert">${l.n}×</span>`:''}</div>
+    <div class="acts">
+      <select aria-label="Bereich ändern" onchange="setLearningCat('${l.id}', this.value)">${opts}</select>
+      <button class="icon-btn ${l.pinned?'on':''}" title="Kern-Learning" aria-label="Kern-Learning" onclick="togglePin('${l.id}')">★</button>
+      <button class="icon-btn" title="Löschen" aria-label="Löschen" onclick="deleteLearning('${l.id}')">✕</button>
+    </div></div>`;
+}
+function editLearning(id){
+  const el=document.querySelector(`.t[data-lid="${id}"]`); const l=learnings.find(x=>x.id===id); if(!el||!l) return;
+  const ta=document.createElement('textarea'); ta.value=l.text; ta.className='inline-edit'; el.replaceWith(ta); ta.focus();
+  const done=()=>{ const v=ta.value.trim(); if(v && v!==l.text){ l.text=v; l.key=normKey(v); saveFields({learnings}); } renderLearnings(); };
+  ta.addEventListener('blur',done); ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); ta.blur(); } });
+}
+function rulesFor(k){ return rules[k] || ((plan&&plan.summaries)||{})[k] || []; }
+function editRule(cat, i){
+  const list=[...rulesFor(cat)]; const cur = i<list.length ? list[i] : '';
+  const host=document.querySelector(`[data-rule="${cat}_${i}"]`); if(!host) return;
+  const inp=document.createElement('input'); inp.type='text'; inp.value=cur; inp.className='inline-edit'; host.replaceWith(inp); inp.focus();
+  const done=()=>{ const v=inp.value.trim(); if(i<list.length){ if(v) list[i]=v; else list.splice(i,1); } else if(v) list.push(v);
+    if(JSON.stringify(list)!==JSON.stringify(rulesFor(cat))){ rules[cat]=list; saveFields({rules:{[cat]:list}}); } renderLearnings(); };
+  inp.addEventListener('blur',done); inp.addEventListener('keydown',e=>{ if(e.key==='Enter') inp.blur(); });
+}
+let openCats = new Set();
+function toggleCat(k, open){ if(open) openCats.add(k); else openCats.delete(k); }
+function renderLearnings(){
+  const wrap = document.getElementById('lrnWrap');
+  const q = (document.getElementById('lrnSearch').value||'').toLowerCase().trim();
+  if(q){
+    const hits = learnings.filter(l=>l.text.toLowerCase().includes(q));
+    wrap.innerHTML = `<p class="sub">${hits.length} Treffer</p><div class="search-list">${hits.map(lrnItemHtml).join('')}</div>`;
+    return;
+  }
+  const team = (plan && plan.team) || [];
+  const coachFor = k => (team.find(t=>t.cats.includes(k))||{}).role || '';
+  const sorted = l => [...l].sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0) || (b.n||1)-(a.n||1) || (b.date||'').localeCompare(a.date||''));
+  wrap.innerHTML = `<div class="catgrid">` + CATS.map(c=>{
+    const items = sorted(learnings.filter(l=>(CAT[l.cat]?l.cat:'allgemein')===c.k));
+    const rs = rulesFor(c.k);
+    if(!items.length && !rs.length) return '';
+    return `<div class="cat" style="--cc:${c.c}">
+      <div class="cat-h"><h3>${c.l}</h3><span>${coachFor(c.k)}</span></div>
+      <ul class="rules">${rs.map((r,i)=>`<li data-rule="${c.k}_${i}" onclick="editRule('${c.k}',${i})">${escapeHtml(r)}</li>`).join('')}<li class="add" data-rule="${c.k}_${rs.length}" onclick="editRule('${c.k}',${rs.length})">+ Regel</li></ul>
+      ${items.length?`<details ${openCats.has(c.k)?'open':''} ontoggle="toggleCat('${c.k}', this.open)"><summary>${items.length} Learnings</summary>${items.map(lrnItemHtml).join('')}</details>`:''}
+    </div>`;
+  }).join('') + `</div>`;
+}
+// ============================================================
+// Heute / Plan
+// ============================================================
+const PROTOCOLS = [
+  {t:'Zwischen den Punkten (16–20 Sekunden)', h:`<ol>
+    <li><b>Reagieren:</b> Schläger in die linke Hand, Punkt abhaken – egal wie er war.</li>
+    <li><b>Erholen:</b> Blick auf die Saiten, zweimal lang ausatmen. Schultern locker.</li>
+    <li><b>Planen:</b> Genau ein Muster für den nächsten Punkt. Zum Beispiel: „Wide + Vorhand in die offene Ecke“.</li>
+    <li><b>Ritual:</b> Immer gleich oft prellen, Blick aufs Ziel, los.</li></ol>`},
+  {t:'Aufschlag-Routine', h:`<ul>
+    <li>Gleiche Prell-Anzahl, jedes Mal.</li>
+    <li>Ziel wählen, bevor du den Ball hochwirfst. Danach nur noch „Ball und Ziel“.</li>
+    <li>Ausatmen, nach vorne lehnen, Toss platzieren, rein explodieren.</li>
+    <li><b>Die Bewegung wird im Match nie geändert.</b> Technik nur in der Serve-A-Einheit.</li>
+    <li>Zweiter Aufschlag: Kick mit voller Beschleunigung. Ein vorsichtiger Arm ist der häufigste Doppelfehler.</li></ul>`},
+  {t:'Start-Protokoll (erster Satz)', h:`<ul>
+    <li>Warm-up mit Puls: 4 Sprints, Seitwärts, Sprünge – du sollst geschwitzt auf den Platz gehen.</li>
+    <li>10 Aufschläge mit voller Routine, nicht nur einschlagen.</li>
+    <li>Die ersten 3 Spiele spielst du wie im 2. Satz: frei, große Margen, Spaß.</li>
+    <li>Ziel für den Start ist nicht gewinnen, sondern: jeder Ball hoch und tief, Füße schnell.</li></ul>`},
+  {t:'Rückstand-Skript', h:`<ol>
+    <li>„Der Stand ist nur Information.“</li>
+    <li>Einen Atemzug länger als sonst.</li>
+    <li>Prozent-Tennis: cross, hoch, tief. Erster Aufschlag sicher auf 85 %.</li>
+    <li>Nur den nächsten Punkt gewinnen – nicht das Match.</li>
+    <li>Kurzer Ball? Dann trotzdem zuschlagen. Rückstand heißt nicht passiv werden.</li></ol>`},
+  {t:'Fire & Ice (Federer)', h:`<ul>
+    <li><b>Feuer:</b> Hunger. Auf die Schläge gehen – gerade dann, wenn es zählt.</li>
+    <li><b>Eis:</b> Nichts bringt dich aus der Ruhe. Schlechte Punkte akzeptieren, abhaken, weiter.</li>
+    <li><b>Stay focused, not calm:</b> Energie hoch, Kopf klar. Nicht schläfrig-ruhig, sondern wach und konzentriert.</li></ul>`},
+  {t:'Konzept · Inner Game of Tennis', h:`<ul>
+    <li><b>Self 1</b> ist die Stimme, die kommentiert, urteilt und Befehle gibt. <b>Self 2</b> ist der Körper, der alles schon kann.</li>
+    <li>Fehler beobachten statt bewerten: „Ball war lang“ statt „Ich bin schlecht“. Bewertung erzeugt Spannung, Beobachtung erzeugt Korrektur.</li>
+    <li>Den Kopf beschäftigen statt bekämpfen: Nähte des Balls sehen, innerlich „bounce – hit“ sagen.</li>
+    <li>Vertrauen: Bild vom Ziel geben, dann loslassen. Nicht den Schlag steuern.</li></ul>`},
+  {t:'Konzept · Winning Ugly', h:`<ul>
+    <li><b>Vorbereitung:</b> Gegner scouten – Stärken, Schwächen, Lieblingsmuster, was er unter Druck macht.</li>
+    <li><b>Dein Spiel gegen seine Schwäche:</b> so oft wie möglich auf seine schlechtere Seite, sein unbequemes Tempo.</li>
+    <li><b>Ein verlierendes Spiel ändern, ein gewinnendes nie.</b> Bei einem Seitenwechsel ehrlich fragen: Warum verliere ich die Punkte?</li>
+    <li><b>Schlüsselmomente</b> erkennen und dort maximal präsent sein: erstes Spiel, 30-30, Spiel nach einem Break, Aufschlag zum Satz.</li>
+    <li>Hässlich gewinnen zählt genauso: Bälle zurückbringen, Gegner arbeiten lassen, Tempo kontrollieren.</li></ul>`},
+  {t:'Wenn du ins Grübeln kommst', h:`<ul>
+    <li>Drei Worte: <b>Ball. Füße. Ziel.</b></li>
+    <li>Maximal 2 Cues pro Match. Alles andere bleibt im Training.</li>
+    <li>In den Gegner versetzen: Was mag er nicht? Wo wird er unsicher?</li>
+    <li>Lächeln. Du spielst am besten, wenn du frei und fröhlich bist.</li></ul>`},
+];
+
+// ============================================================
+// Plan: Heute & Woche
+// ============================================================
+async function loadPlan(){
+  try{ const res = await fetch('plan.json', {cache:'no-cache'}); plan = await res.json(); }
+  catch(e){ console.warn('Plan nicht geladen', e); plan = null; }
+  renderAll();
+}
+const MAIN_SLOTS=['e1','e2'];
+const SLOT_LABEL={mo:'Morgen',e1:'Einheit 1',e2:'Einheit 2',tl:'Team Lift',mt:'Mental',ab:'Abend'};
+function dayPlan(iso){
+  const d = plan && plan.days[iso];
+  const custom = (customSlots[iso]||[]).map(c=>customSession(c, iso));
+  if(!d && !custom.length) return null;
+  const base = d ? d.s.map(([code,time,id])=>{
+    const ov = planOverrides[iso+'_'+code]; const sid = (ov && (plan.sessions[ov]||coachSessions[ov])) ? ov : id;
+    return {id:sid, orig:id, code, time, overridden: sid!==id, ...(plan.sessions[sid]||coachSessions[sid])};
+  }) : [];
+  const slots = base.concat(custom).sort((a,b)=>a.time.localeCompare(b.time));
+  return { phase: d ? plan.phases.find(p=>p.id===d.p) : null, slots };
+}
+function coachRole(id){ const t=plan && plan.team.find(x=>x.id===id); return t?t.role:''; }
+function slotKey(iso,c){ return iso+'_'+c; }
+function logOf(iso,c){ return planLog[slotKey(iso,c)] || {}; }
+function isDone(iso,c){ return !!logOf(iso,c).done; }
+function toggleDone(iso,c){
+  const k=slotKey(iso,c); const cur=planLog[k]||{};
+  planLog[k] = Object.assign({}, cur, {done:!cur.done, at:new Date().toISOString()});
+  saveFields({planLog:{[k]:planLog[k]}}); renderAll();
+}
+function setRpe(iso,c,v){
+  const k=slotKey(iso,c); planLog[k]=Object.assign({}, planLog[k]||{}, {rpe:v});
+  saveFields({planLog:{[k]:planLog[k]}}); renderAll();
+}
+function saveSlotLearning(iso,c,cat){
+  const el=document.getElementById('q_'+iso+'_'+c); if(!el||!el.value.trim()) return;
+  const r = addLearningsFromText(el.value, cat, 'einheit');
+  el.value=''; toast(r.added?`${r.added} Learning${r.added>1?'s':''} gespeichert`:'Mit Bestehendem zusammengeführt.');
+}
+let openSlots = new Set();
+function toggleSlot(key){ openSlots.has(key)?openSlots.delete(key):openSlots.add(key); renderHeute(); }
+function shiftDay(n){ viewDate = isoDate(addDays(parseISO(viewDate),n)); renderHeute(); }
+function goToday(){ viewDate = today(); renderHeute(); }
+function openDay(iso){ viewDate = iso; switchTab('heute'); renderHeute(); }
+
+function slotDetailHtml(s, iso){
+  const rpe = Number(logOf(iso,s.code).rpe)||0;
+  const tomorrow = isoDate(addDays(parseISO(iso),1));
+  const tPlan = plan && plan.days[tomorrow] && plan.days[tomorrow].s.find(x=>x[0]===s.code);
+  const swap = !s.custom && !s.rest && (s.alt || s.overridden || tPlan) ? `<div class="swap">
+      ${s.alt && !s.overridden ? `<button onclick="overrideSlot('${iso}','${s.code}','${s.alt}')">Regen / Halle belegt</button>`:''}
+      ${tPlan && !s.overridden ? `<button onclick="swapTomorrow('${iso}','${s.code}')">Mit morgen tauschen</button>`:''}
+      ${s.overridden ? `<button onclick="overrideSlot('${iso}','${s.code}',null)">Original wiederherstellen</button>`:''}
+    </div>` : '';
+  return `<p class="focus">${escapeHtml(s.focus||'')}</p>
+    ${s.blocks&&s.blocks.length?`<ul class="blocks">${s.blocks.map(([m,t])=>`<li><span class="m">${m?m+'′':''}</span><span>${escapeHtml(t)}</span></li>`).join('')}</ul>`:''}
+    ${s.why?`<p class="why"><b>Warum</b> ${escapeHtml(s.why)}</p>`:''}
+    ${s.apply?`<p class="why"><b>Morgen</b> ${escapeHtml(s.apply)}</p>`:''}
+    ${s.swap?`<p class="why"><b>Hinweis</b> ${escapeHtml(s.swap)}</p>`:''}
+    ${(s.links||[]).length?`<div class="links">${s.links.map(([l,u])=>`<a href="${u}" target="_blank" rel="noopener">▶ ${escapeHtml(l)}</a>`).join('')}</div>`:''}
+    <div class="who">${s.custom?'':coachRole(s.coach)}</div>
+    ${swap}
+    ${isDone(iso,s.code)&&!s.rest?`<div class="rpe"><span>Wie hart? (1–10)</span>${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button class="${rpe===v?'on':''}" onclick="setRpe('${iso}','${s.code}',${v})">${v}</button>`).join('')}</div>`:''}
+    <div class="quick"><textarea id="q_${iso}_${s.code}" placeholder="Learning aus dieser Einheit"></textarea>
+    <button class="btn small" style="margin-top:6px" onclick="saveSlotLearning('${iso}','${s.code}','${s.cat||'allgemein'}')">Speichern</button>
+    ${s.custom?`<button class="btn link" style="margin-left:10px" onclick="deleteCustom('${iso}','${s.cid}')">Termin löschen</button>`:''}</div>`;
+}
+function overrideSlot(iso, code, sid){
+  const k=iso+'_'+code; planOverrides[k]=sid; saveFields({planOverrides:{[k]:sid}}); renderAll();
+  toast(sid?'Getauscht – nur in der App, nicht im Kalender':'Original wiederhergestellt');
+}
+function swapTomorrow(iso, code){
+  const t=isoDate(addDays(parseISO(iso),1));
+  const a=dayPlan(iso).slots.find(s=>s.code===code), b=dayPlan(t).slots.find(s=>s.code===code); if(!a||!b) return;
+  planOverrides[iso+'_'+code]=b.id; planOverrides[t+'_'+code]=a.id;
+  saveFields({planOverrides:{[iso+'_'+code]:b.id, [t+'_'+code]:a.id}}); renderAll(); toast('Mit morgen getauscht');
+}
+function renderHeute(){
+  if(!viewDate) viewDate = today();
+  const d = parseISO(viewDate);
+  document.getElementById('dayLabel').textContent = (viewDate===today()?'Heute · ':'')+WD_LONG[d.getDay()]+', '+d.getDate()+'. '+MONTHS[d.getMonth()];
+  const dp = dayPlan(viewDate);
+  document.getElementById('phaseLabel').textContent = dp && dp.phase ? dp.phase.name : '';
+  renderReadiness();
+  const court = document.getElementById('courtWrap'), tl = document.getElementById('timeline');
+  const matchDay = dp && dp.slots.some(s=>s.ctype==='match');
+  document.getElementById('matchBanner').innerHTML = matchDay ? `<div class="banner"><b>Matchtag.</b> Einheit 1 nur aktivierend (20′ locker + 10 Aufschläge mit Routine), kein Lift. Start-Protokoll und Rückstand-Skript unter „Match“. Danach Match-Statistik eintragen.</div>` : '';
+  if(!dp){
+    court.innerHTML = `<div class="court single"><div class="half"><h3>${plan?'Noch kein Plan für diesen Tag':'Plan wird geladen…'}</h3><p class="cue">${plan?'Ab Mitte Februar planen wir wochenweise nach deinen Matches.':''}</p></div></div>`;
+    tl.innerHTML=''; document.getElementById('pins').innerHTML=''; return;
+  }
+  const main = dp.slots.filter(s=>MAIN_SLOTS.includes(s.code));
+  court.innerHTML = main.length ? `<div class="court ${main.length===1?'single':''}">${main.map(s=>{
+    const done=isDone(viewDate,s.code), key=viewDate+s.code, open=openSlots.has(key);
+    return `<div class="half ${done?'done':''}">
+      <div class="top"><div><span class="time">${s.time}</span><span class="meta">${s.rest?'Ruhetag':s.dur+' min'}${s.overridden?' · getauscht':''}</span></div>
+        <button class="check ${done?'on':''}" aria-label="Erledigt" onclick="toggleDone('${viewDate}','${s.code}')">${done?'✓':''}</button></div>
+      <h3>${escapeHtml(s.title)}</h3>
+      <p class="cue">${escapeHtml(s.cue)}</p>
+      <button class="more" onclick="toggleSlot('${key}')">${open?'Weniger':'Ablauf'}</button>
+      <div class="detail ${open?'open':''}">${slotDetailHtml(s, viewDate)}</div>
+    </div>`;}).join('')}</div>` : '';
+  const rest = dp.slots.filter(s=>!MAIN_SLOTS.includes(s.code));
+  tl.innerHTML = rest.map(s=>{
+    const done=isDone(viewDate,s.code), key=viewDate+s.code, open=openSlots.has(key);
+    const cls = s.custom ? 'cu' : s.code;
+    return `<div class="tl-row ${cls} ${done?'done':''}">
+      <div class="tl-head" onclick="toggleSlot('${key}')">
+        <span class="tm">${s.time}</span>
+        <div><div class="tt">${escapeHtml(s.title)}${s.overridden?' <small>· getauscht</small>':''}</div><div class="tk">${s.custom?s.label:SLOT_LABEL[s.code]}${s.dur?' · '+s.dur+' min':''}${s.cue?' · '+escapeHtml(s.cue):''}</div></div>
+        <button class="check ${cls} ${done?'on':''}" aria-label="Erledigt" onclick="event.stopPropagation();toggleDone('${viewDate}','${s.code}')">${done?'✓':''}</button>
+      </div>
+      <div class="detail ${open?'open':''}">${slotDetailHtml(s, viewDate)}</div>
+    </div>`;}).join('') + `<button class="add-slot" onclick="toggleCustomForm()">+ Termin (Physio, Match, eigenes)</button><div id="customForm"></div>`;
+  const cats = new Set(dp.slots.map(s=>s.cat));
+  const pins = learnings.filter(l=>l.pinned).sort((a,b)=>(cats.has(b.cat)?1:0)-(cats.has(a.cat)?1:0)).slice(0,3);
+  document.getElementById('pins').innerHTML = pins.length ? `<h2 class="sec">Merk dir heute</h2>`+pins.map(l=>`<div class="pin" style="border-color:${(CAT[l.cat]||CAT.allgemein).c}">${escapeHtml(l.text)}</div>`).join('') : '';
+}
+// ---------- Eigene Termine: Physio, Match, eigenes ----------
+const CUSTOM_TYPES = { physio:{label:'Physio', title:'Physio', dur:45}, match:{label:'Match', title:'Match', dur:150}, turnier:{label:'Turnier', title:'Turnier', dur:240}, eigen:{label:'Eigenes', title:'Eigener Termin', dur:60} };
+function physioAdvice(iso){
+  const prev=[1,2].map(n=>dayPlan(isoDate(addDays(parseISO(iso),-n)))).filter(Boolean).flatMap(p=>p.slots.map(s=>s.id));
+  const next=dayPlan(isoDate(addDays(parseISO(iso),1)));
+  const legs = prev.some(id=>/lower|sa1|mi1/.test(id));
+  const serve = prev.some(id=>/serve|mo1|do1/.test(id)) || true;
+  const out=[];
+  if(legs) out.push([0,'Beine lösen: Waden, Quads, Adduktoren, Hüftbeuger – nach dem Lower-Tag']);
+  if(serve) out.push([0,'Schulter: Rotatorenmanschette checken, Brustwirbelsäule mobilisieren, Unterarm lösen']);
+  out.push([0,'Unterer Rücken und Hüfte: Rotation und Belastung vom Aufschlag']);
+  if(next && next.slots.some(s=>/serve|tl_/.test(s.id))) out.push([0,'Morgen hohe Belastung → heute eher lösen als hart behandeln']);
+  out.push([0,'Fragen: Wo bin ich eingeschränkt? Welche 2 Übungen soll ich täglich machen? → als Learning speichern']);
+  return out;
+}
+function customSession(c, iso){
+  const t = CUSTOM_TYPES[c.type]||CUSTOM_TYPES.eigen;
+  const base = {custom:true, cid:c.id, ctype:c.type, code:'c_'+c.id, time:c.time||'12:00', title:c.title||t.title, label:t.label, dur:t.dur, cat: c.type==='physio'?'recovery':c.type==='eigen'?'allgemein':'mental', cue:'', focus:c.note||''};
+  if(c.type==='physio') return {...base, cue:'Recovery ist Training.', blocks:physioAdvice(iso)};
+  if(c.type==='match'||c.type==='turnier') return {...base, cue:'Spiel wie im zweiten Satz.', blocks:[[0,'Vorher: Pre-Match-Routine, Start-Protokoll, 2 Cues'],[0,'Zwischen den Punkten: Reagieren – Erholen – Planen – Ritual'],[0,'Danach: Match-Statistik in Fortschritt eintragen'],[0,'Abends: 3 Learnings aus dem Match']]};
+  return {...base, blocks:[]};
+}
+function toggleCustomForm(){
+  const el=document.getElementById('customForm');
+  if(el.innerHTML){ el.innerHTML=''; return; }
+  el.innerHTML = `<div class="card" style="margin-top:8px"><div class="row2">
+    <div><label for="cfType">Art</label><select id="cfType">${Object.entries(CUSTOM_TYPES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('')}</select></div>
+    <div><label for="cfTime">Uhrzeit</label><input type="time" id="cfTime" value="12:00"></div></div>
+    <label for="cfNote">Notiz (optional)</label><input type="text" id="cfNote" placeholder="z. B. Gegner, Ort, was behandelt wird">
+    <button class="btn" onclick="addCustom()">Hinzufügen</button></div>`;
+}
+function addCustom(){
+  const type=document.getElementById('cfType').value, time=document.getElementById('cfTime').value||'12:00', note=document.getElementById('cfNote').value.trim();
+  const list=(customSlots[viewDate]||[]).concat([{id:uid('c'), type, time, title: type==='match'&&note?'Match · '+note:'', note}]);
+  customSlots[viewDate]=list; saveFields({customSlots:{[viewDate]:list}}); renderAll();
+}
+function deleteCustom(iso, id){
+  if(!confirm('Termin löschen?')) return;
+  const list=(customSlots[iso]||[]).filter(c=>c.id!==id); customSlots[iso]=list; saveFields({customSlots:{[iso]:list}}); renderAll();
+}
+// ---------- Morgen-Check-in (Readiness) ----------
+const WELL = [['sleep','Schlaf'],['legs','Beine'],['energy','Energie'],['mind','Kopf']];
+let wellEdit=false;
+function readinessOf(w){ if(!w) return null; const v=WELL.map(([k])=>Number(w[k])||0).filter(Boolean); if(v.length<WELL.length) return null; return v.reduce((a,b)=>a+b,0)/v.length - ((Number(w.hours)&&Number(w.hours)<7)?0.5:0); }
+function setWell(k,v){ const w=Object.assign({}, wellness[today()]||{}, {[k]:v}); wellness[today()]=w; saveFields({wellness:{[today()]:w}}); renderReadiness(); renderWellChart(); }
+function renderReadiness(){
+  const el=document.getElementById('readiness'); if(!el) return;
+  if(viewDate!==today()){ el.innerHTML=''; return; }
+  const w=wellness[today()]||{}; const r=readinessOf(w);
+  if(r!==null && !wellEdit){
+    const lvl = r>=3.8?['g','Grün','Plan wie geplant – volle Intensität.']:r>=2.8?['y','Gelb','Intensität runter, Volumen −20 %. Technik ja, Maximalkraft nein.']:['r','Rot','Nur Mobility und Technik leicht. Bei Tennis: Alternative wählen.'];
+    el.innerHTML = `<div class="ready ${lvl[0]}" onclick="wellEdit=true;renderReadiness()"><span class="lamp"></span><b>${lvl[1]}</b><span>${lvl[2]}</span><small>ändern</small></div>`;
+    return;
+  }
+  el.innerHTML = `<div class="card ready-form"><div class="rf-h"><b>Morgen-Check-in</b><span class="sub">1 = schlecht · 5 = top</span></div>
+    ${WELL.map(([k,l])=>`<div class="rf-row"><span>${l}</span><div>${[1,2,3,4,5].map(v=>`<button class="${Number(w[k])===v?'on':''}" onclick="setWell('${k}',${v})">${v}</button>`).join('')}</div></div>`).join('')}
+    <div class="rf-row"><span>Stunden Schlaf</span><input type="number" inputmode="decimal" step="0.25" value="${w.hours||''}" onchange="setWell('hours',this.value)" style="width:80px"></div>
+    ${r!==null?`<button class="btn small" onclick="wellEdit=false;renderReadiness()">Fertig</button>`:''}</div>`;
+}
+let weekAnchor = null;
+function shiftWeek(n){ weekAnchor = isoDate(addDays(parseISO(weekAnchor||today()), 7*n)); renderWoche(); }
+function renderWoche(){
+  const mon = startOfWeek(parseISO(weekAnchor||today()));
+  const sun = addDays(mon,6);
+  document.getElementById('weekLabel').textContent = `${mon.getDate()}.${mon.getMonth()+1}. – ${sun.getDate()}.${sun.getMonth()+1}.`;
+  const dpMon = dayPlan(isoDate(mon)) || dayPlan(isoDate(sun));
+  const phase = dpMon && dpMon.phase;
+  document.getElementById('weekPhase').textContent = phase ? phase.name+' · '+phase.goal : '';
+  let html='';
+  for(let i=0;i<7;i++){
+    const day=addDays(mon,i), iso=isoDate(day), p=dayPlan(iso);
+    html += `<div class="daycard ${iso===today()?'today':''}" onclick="openDay('${iso}')">
+      <div class="dh"><b>${WD_LONG[day.getDay()]}</b><span>${day.getDate()}.${day.getMonth()+1}.</span></div>
+      ${p ? p.slots.map(s=>`<div class="ds ${s.code} ${['mo','ab'].includes(s.code)?'minor':''}"><span class="tm">${s.time}</span><span>${escapeHtml(s.title)}</span><span class="dot ${isDone(iso,s.code)?'on':''}"></span></div>`).join('') : '<div class="sub">Noch kein Plan</div>'}
+    </div>`;
+  }
+  document.getElementById('weekGrid').innerHTML = html;
+  const pid = phase ? phase.id : 'p1';
+  document.getElementById('teamList').innerHTML = plan ? plan.team.map(t=>`<div class="team-row"><div class="r">${t.role}<small>${t.area}</small></div><div>${escapeHtml(t.focus[pid]||'')}</div></div>`).join('') : '';
+  const now = today();
+  document.getElementById('roadmap').innerHTML = plan ? plan.phases.map(p=>{
+    const st = now>p.to?'past':(now>=p.from?'now':'');
+    const f=parseISO(p.from), t=parseISO(p.to);
+    return `<div class="ph ${st}"><b>${p.short}</b>${f.getDate()}.${f.getMonth()+1}. – ${t.getDate()}.${t.getMonth()+1}.</div>`;
+  }).join('') + `<div class="ph"><b>Saison</b>ab Mitte Feb.</div>` : '';
+}
+
+// ============================================================
+// Fortschritt / Tests
+// ============================================================
+function zoneTotals(t, r){
+  let n=0, inn=0, ziel=0;
+  t.zones.forEach((z,i)=>{ const v=(r.z||[])[i]||{}; n+=z.n; inn+=Number(v.in)||0; ziel+=Number(v.ziel)||0; });
+  return {n, inPct: n?Math.round(inn/n*100):0, zielPct: n?Math.round(ziel/n*100):0};
+}
+function sortedResults(t){ return [...(t.results||[])].sort((a,b)=>a.date.localeCompare(b.date)); }
+function toggleTestForm(id){ document.getElementById('tf_'+id).classList.toggle('open'); }
+function saveTestResult(id){
+  const t=tests.find(x=>x.id===id); if(!t) return;
+  const root=document.getElementById('tf_'+id);
+  const date=root.querySelector('.tr-date').value||today();
+  const note=root.querySelector('.tr-note').value.trim();
+  const vurl=(root.querySelector('.tr-video')||{}).value||'';
+  const r={id:uid('r'), date, note};
+  if(t.kind==='zones'){
+    r.z = t.zones.map((z,i)=>({ in: Math.min(z.n, Number(root.querySelector(`[data-zi="${i}"][data-f="in"]`).value)||0),
+                                 ziel: Math.min(z.n, Number(root.querySelector(`[data-zi="${i}"][data-f="ziel"]`).value)||0) }));
+    if(r.z.every(v=>!v.in && !v.ziel)){ alert('Bitte mindestens einen Wert eintragen.'); return; }
+    r.z.forEach(v=>{ if(v.ziel>v.in) v.in=v.ziel; });
+  } else {
+    r.v = t.metrics.map((m,i)=>{ const s=root.querySelector(`[data-mi="${i}"]`).value; return s===''?null:Number(String(s).replace(',','.')); });
+    if(r.v.every(v=>v===null)){ alert('Bitte mindestens einen Wert eintragen.'); return; }
+  }
+  if(/^https?:\/\//.test(vurl.trim())){ r.video=vurl.trim(); videos.unshift({id:uid('v'), date, cat:t.cat, url:r.video, note:t.name}); }
+  t.results = (t.results||[]).concat([r]);
+  saveFields({tests, videos}); renderAll();
+  toast('Ergebnis gespeichert');
+}
+function deleteTestResult(tid, rid){
+  if(!confirm('Ergebnis löschen?')) return;
+  const t=tests.find(x=>x.id===tid); if(!t) return;
+  t.results=t.results.filter(r=>r.id!==rid); saveFields({tests}); renderAll();
+}
+function deleteTest(id){
+  const t=tests.find(x=>x.id===id); if(!t) return;
+  if(!confirm(`Test „${t.name}“ mit ${t.results.length} Ergebnissen löschen?`)) return;
+  tests=tests.filter(x=>x.id!==id); saveFields({tests}); renderAll();
+}
+function createTest(){
+  const name=document.getElementById('ntName').value.trim();
+  const cat=document.getElementById('ntCat').value, kind=document.getElementById('ntKind').value;
+  const lines=document.getElementById('ntLines').value.split(/\n/).map(s=>s.trim()).filter(Boolean);
+  if(!name||!lines.length){ alert('Bitte Name und mindestens eine Zeile eintragen.'); return; }
+  const t={id:uid('t'), name, cat, kind, createdDate:today(), results:[]};
+  if(kind==='zones'){
+    t.zones = lines.map(l=>{ const m=l.match(/^(.*?)[\s×x*]+(\d+)$/); return m?{name:m[1].trim(),n:Number(m[2])}:{name:l,n:10}; });
+  } else {
+    t.metrics = lines.map(l=>{ const low=/\s-$/.test(l)||/\(-\)$/.test(l); return {name:l.replace(/\s*\(?-\)?$/,'').trim(), better: low?'low':'high'}; });
+  }
+  tests.push(t); saveFields({tests});
+  ['ntName','ntLines'].forEach(id=>document.getElementById(id).value='');
+  renderAll(); toast('Test angelegt');
+}
+function testCardHtml(t){
+  const rs = sortedResults(t);
+  const last = rs[rs.length-1], prev = rs[rs.length-2];
+  const c = CAT[t.cat]||CAT.allgemein;
+  let headline='', table='', form='';
+  if(t.kind==='zones'){
+    const lt = last?zoneTotals(t,last):null, pt = prev?zoneTotals(t,prev):null;
+    const delta = lt&&pt ? lt.zielPct-pt.zielPct : null;
+    headline = `<div class="big">${lt?lt.zielPct+'%':'–'}<small>Ziel · ${lt?lt.inPct+'% im Feld':'noch kein Test'}</small>${delta!==null?`<div class="delta ${delta>=0?'up':'down'}">${delta>=0?'+':''}${delta} vs. letztes Mal</div>`:''}</div>`;
+    table = `<table class="zones"><tr><th>Zone</th><th style="text-align:right">Ziel</th><th></th></tr>${t.zones.map((z,i)=>{
+      const v = last&&last.z?last.z[i]||{}:{}; const pct = z.n?Math.round((Number(v.ziel)||0)/z.n*100):0;
+      return `<tr><td>${escapeHtml(z.name)}</td><td class="num">${last?(v.ziel||0)+'/'+z.n:'–/'+z.n}</td><td style="text-align:right"><span class="zbar"><i style="width:${last?pct:0}%"></i></span></td></tr>`;}).join('')}</table>`;
+    form = `<table class="zones"><tr><th>Zone</th><th style="text-align:right">Im Feld</th><th style="text-align:right">Ziel</th></tr>${t.zones.map((z,i)=>`<tr><td>${escapeHtml(z.name)} <span style="color:var(--dim)">/${z.n}</span></td>
+      <td class="num"><input type="number" inputmode="numeric" min="0" max="${z.n}" data-zi="${i}" data-f="in" aria-label="${escapeHtml(z.name)} im Feld"></td>
+      <td class="num"><input type="number" inputmode="numeric" min="0" max="${z.n}" data-zi="${i}" data-f="ziel" aria-label="${escapeHtml(z.name)} Ziel"></td></tr>`).join('')}</table>`;
+  } else {
+    headline = `<div class="big" style="font-size:18px">${rs.length}<small>Einträge</small></div>`;
+    table = `<table class="zones"><tr><th>Wert</th><th style="text-align:right">Letzter</th><th style="text-align:right">Bester</th></tr>${t.metrics.map((m,i)=>{
+      const vals = rs.map(r=>r.v?r.v[i]:null).filter(v=>v!==null&&!isNaN(v));
+      const best = vals.length ? (m.better==='low'?Math.min(...vals):Math.max(...vals)) : null;
+      const lastV = last&&last.v ? last.v[i] : null;
+      return `<tr><td>${escapeHtml(m.name)}</td><td class="num">${lastV!=null?lastV:'–'}</td><td class="num">${best!=null?best:'–'}</td></tr>`;}).join('')}</table>`;
+    form = `<table class="zones">${t.metrics.map((m,i)=>`<tr><td>${escapeHtml(m.name)} <span style="color:var(--dim)">${m.better==='low'?'↓ besser':'↑ besser'}</span></td>
+      <td class="num"><input type="text" inputmode="decimal" data-mi="${i}" style="width:84px" aria-label="${escapeHtml(m.name)}"></td></tr>`).join('')}</table>`;
+  }
+  const hist = rs.slice(-5).reverse().map(r=>{
+    const s = t.kind==='zones' ? (()=>{const z=zoneTotals(t,r); return z.zielPct+'% Ziel · '+z.inPct+'% Feld';})() : t.metrics.map((m,i)=>r.v&&r.v[i]!=null?r.v[i]:'–').join(' · ');
+    return `<div><span>${r.date}${r.note?' – '+escapeHtml(r.note):''}${r.video?` <a href="${escapeHtml(r.video)}" target="_blank" rel="noopener">▶ Video</a>`:''}</span><span>${s} <button class="icon-btn" style="padding:0 4px" aria-label="Ergebnis löschen" onclick="deleteTestResult('${t.id}','${r.id}')">✕</button></span></div>`;
+  }).join('');
+  return `<div class="card">
+    <div class="test-head"><div><h3>${escapeHtml(t.name)}</h3><div class="sub"><span style="color:${c.c}">●</span> ${c.l}</div></div>${headline}</div>
+    ${(t.protocol||[]).length||t.hint?`<details class="proto-mini"><summary>Ablauf</summary><ul>${(t.protocol||[t.hint]).map(p=>`<li>${escapeHtml(p)}</li>`).join('')}</ul></details>`:''}
+    ${table}
+    ${rs.length>1&&typeof Chart!=='undefined'?`<div class="chart-box"><canvas id="ch_${t.id}"></canvas></div>`:''}
+    ${hist?`<div class="hist">${hist}</div>`:''}
+    <div class="test-acts">${t.kind==='zones'?`<button class="btn small" onclick="startLive('${t.id}')">Live am Platz</button>`:''}
+    <button class="btn small ${t.kind==='zones'?'ghost':''}" onclick="toggleTestForm('${t.id}')">Eintragen</button>
+    <button class="btn link" onclick="deleteTest('${t.id}')">Löschen</button></div>
+    <div class="test-form" id="tf_${t.id}">
+      <label>Datum</label><input type="date" class="tr-date" value="${today()}">
+      ${form}
+      <label>Notiz (optional)</label><input type="text" class="tr-note" placeholder="z. B. Wind, müde, neuer Toss">
+      <label>Video-Link (optional)</label><input type="text" class="tr-video" placeholder="iCloud-Link">
+      <button class="btn small" style="margin-top:10px" onclick="saveTestResult('${t.id}')">Speichern</button>
+    </div>
+  </div>`;
+}
+function renderTests(){
+  const grid=document.getElementById('testsGrid');
+  Object.values(chartInstances).forEach(c=>c.destroy()); chartInstances={};
+  grid.innerHTML = tests.length ? tests.map(testCardHtml).join('') : `<div class="empty">Noch keine Tests.</div>`;
+  if(!document.getElementById('view-fortschritt').classList.contains('active') || typeof Chart==='undefined') return;
+  tests.forEach(t=>{
+    const rs=sortedResults(t); const cv=document.getElementById('ch_'+t.id); if(!cv||rs.length<2) return;
+    let datasets, y;
+    if(t.kind==='zones'){
+      datasets=[{label:'Ziel %', data:rs.map(r=>zoneTotals(t,r).zielPct), borderColor:'#C9D92E', backgroundColor:'#C9D92E', tension:.3, pointRadius:3},
+                {label:'Im Feld %', data:rs.map(r=>zoneTotals(t,r).inPct), borderColor:'#9AA39D', backgroundColor:'#9AA39D', borderDash:[4,4], tension:.3, pointRadius:2}];
+      y={min:0,max:100,ticks:{color:'#9AA39D',stepSize:25},grid:{color:'#2a3633'}};
+    } else {
+      const palette=['#C9D92E','#4E8FE8','#E8833A','#B48CE8'];
+      datasets=t.metrics.map((m,i)=>({label:m.name, data:rs.map(r=>r.v?r.v[i]:null), borderColor:palette[i%4], backgroundColor:palette[i%4], tension:.3, spanGaps:true, pointRadius:3}));
+      y={ticks:{color:'#9AA39D'},grid:{color:'#2a3633'}};
+    }
+    chartInstances[t.id]=new Chart(cv.getContext('2d'),{type:'line',data:{labels:rs.map(r=>r.date.slice(5)),datasets},
+      options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:true,labels:{color:'#9AA39D',boxWidth:10,font:{size:11}}}},scales:{y,x:{ticks:{color:'#9AA39D',font:{size:10}},grid:{display:false}}}}});
+  });
+}
+
+// ============================================================
+// Checkliste
+// ============================================================
+function addChecklistItem(){
+  const input=document.getElementById('clInput'); const text=input.value.trim(); if(!text) return;
+  checklist.unshift({id:uid('cl'), text, checked:false}); saveFields({checklist}); input.value=''; renderAll();
+}
+function toggleChecklistItem(id){ const it=checklist.find(x=>x.id===id); if(!it) return; it.checked=!it.checked; saveFields({checklist}); renderAll(); }
+function deleteChecklistItem(id){ checklist=checklist.filter(x=>x.id!==id); saveFields({checklist}); renderAll(); }
+function resetChecklist(){ if(!checklist.length||!confirm('Alle Haken entfernen?')) return; checklist.forEach(i=>i.checked=false); saveFields({checklist}); renderAll(); }
+function startEditChecklistItem(id){
+  const span=document.querySelector(`.cl-text[data-id="${id}"]`); if(!span) return;
+  const input=document.createElement('input'); input.type='text'; input.value=span.textContent; input.style.flex='1';
+  span.replaceWith(input); input.focus();
+  const commit=()=>{ const it=checklist.find(x=>x.id===id); const v=input.value.trim(); if(it&&v&&v!==it.text){ it.text=v; saveFields({checklist}); } renderAll(); };
+  input.addEventListener('blur',commit); input.addEventListener('keydown',e=>{ if(e.key==='Enter') input.blur(); });
+}
+function renderChecklist(){
+  document.getElementById('checklistFull').innerHTML = checklist.length ? checklist.map(it=>`<div class="cl-item ${it.checked?'checked':''}">
+    <input type="checkbox" ${it.checked?'checked':''} onchange="toggleChecklistItem('${it.id}')" aria-label="Abhaken">
+    <span class="cl-text" data-id="${it.id}" onclick="startEditChecklistItem('${it.id}')">${escapeHtml(it.text)}</span>
+    <button class="icon-btn" aria-label="Löschen" onclick="deleteChecklistItem('${it.id}')">✕</button></div>`).join('')
+    : `<div class="empty">Noch leer. Schreib oben deinen ersten Punkt.</div>`;
+}
+
+// ============================================================
+// Backup
+// ============================================================
+function exportBackup(){
+  const backup = Object.assign({}, raw, {learnings, tests, planLog, checklist, videos, rules, planOverrides, customSlots, wellness, exportedAt:new Date().toISOString()});
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download='matchmind-backup-'+today()+'.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+const ARRAY_FIELDS=['learnings','tests','checklist','videos','trainingseinheiten','notizen','matches','sessions'];
+function importBackup(inputEl, overwrite){
+  const file=inputEl.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=async e=>{
+    try{
+      const data=JSON.parse(e.target.result);
+      if(overwrite && !confirm('Backup wiederherstellen? Das ersetzt alle aktuellen Daten.')){ inputEl.value=''; return; }
+      if(unsubscribeSnapshot){ unsubscribeSnapshot(); unsubscribeSnapshot=null; }
+      const fields={};
+      if(overwrite){
+        ARRAY_FIELDS.forEach(f=>{ if(Array.isArray(data[f])) fields[f]=data[f]; });
+        ['planLog','rules','planOverrides','customSlots','wellness'].forEach(f=>{ if(data[f]) fields[f]=data[f]; });
+        ['physical','mental','technique'].forEach(f=>{ if(Array.isArray(data[f])) fields[f]=data[f]; });
+      } else {
+        ARRAY_FIELDS.forEach(f=>{
+          if(!Array.isArray(data[f])) return;
+          const cur = f==='learnings'?learnings : f==='tests'?tests : f==='checklist'?checklist : (raw[f]||[]);
+          const ids=new Set(cur.map(x=>x.id)); const keys=new Set(cur.map(x=>x.key).filter(Boolean));
+          const add=data[f].filter(x=>!ids.has(x.id) && !(x.key && keys.has(x.key)));
+          if(add.length) fields[f]=cur.concat(add);
+        });
+        // Notizen aus einem Ergänzungs-Import auch als Learnings übernehmen
+        if(Array.isArray(data.notizen)){
+          const have=new Set(((fields.learnings)||learnings).map(l=>l.key));
+          const extra=[];
+          data.notizen.forEach(n=>{ const text=[n.title,n.content].filter(Boolean).join(': '); const key=normKey(text);
+            if(key && !have.has(key)){ have.add(key); extra.push({id:uid('l'), text, cat:classify(text, n.category==='mental'?'mental':n.category==='taktik'?'taktik':'allgemein'), date:n.createdDate||today(), source:'alt', key}); } });
+          if(extra.length) fields.learnings=((fields.learnings)||learnings).concat(extra);
+        }
+      }
+      await cloudDocRef.set(Object.assign(fields,{updatedAt:new Date().toISOString()}),{merge:true});
+      startRealtimeSync();
+      alert(overwrite?'Backup wiederhergestellt.':'Backup ergänzt.');
+    }catch(err){
+      console.error(err); alert('Diese Datei konnte nicht gelesen werden. Ist es eine MatchMind-Backup-Datei?');
+      if(!unsubscribeSnapshot) startRealtimeSync();
+    }
+    inputEl.value='';
+  };
+  reader.readAsText(file);
+}
+
+// ============================================================
+// Meilensteine (live aus Tests berechnet)
+// ============================================================
+function findTest(name){ return tests.find(t=>t.name===name); }
+function msProgress(m){
+  // liefert {value:Text, pct:0..100, ok:bool}
+  if(m.type==='manual'){ const ok=!!(planLog['goal_'+m.id]||{}).done; return {manual:true, ok, pct:ok?100:0}; }
+  const t = findTest(m.test); const rs = t ? sortedResults(t) : [];
+  if(m.type==='testCount'){ return {value:rs.length+'/'+m.target, pct:Math.min(100,rs.length/m.target*100), ok:rs.length>=m.target}; }
+  if(!rs.length) return {value:'–', pct:0, ok:false};
+  if(m.type==='testZiel'||m.type==='testIn'){
+    const z=zoneTotals(t, rs[rs.length-1]); const v = m.type==='testZiel'?z.zielPct:z.inPct;
+    return {value:v+'%', pct:Math.min(100,v/m.target*100), ok:v>=m.target};
+  }
+  if(m.type==='testImprove'){
+    const v = zoneTotals(t,rs[rs.length-1]).zielPct - zoneTotals(t,rs[0]).zielPct;
+    return {value:(v>=0?'+':'')+v, pct:Math.max(0,Math.min(100,v/m.target*100)), ok:v>=m.target};
+  }
+  if(m.type==='zoneIn'){
+    const zi=t.zones.findIndex(z=>z.name===m.zone); if(zi<0) return {value:'–',pct:0,ok:false};
+    const r=rs[rs.length-1]; const v=Math.round(((r.z&&r.z[zi]&&Number(r.z[zi].in))||0)/t.zones[zi].n*100);
+    return {value:v+'%', pct:Math.min(100,v/m.target*100), ok:v>=m.target};
+  }
+  if(m.type==='metricLast'||m.type==='metricAvg'){
+    const mi=t.metrics.findIndex(x=>x.name===m.metric); if(mi<0) return {value:'–',pct:0,ok:false};
+    let vals = rs.map(r=>r.v?r.v[mi]:null).filter(v=>v!==null&&!isNaN(v));
+    if(!vals.length) return {value:'–',pct:0,ok:false};
+    const v = m.type==='metricLast' ? vals[vals.length-1] : (vals=vals.slice(-5), vals.reduce((a,b)=>a+b,0)/vals.length);
+    const ok = m.better==='low' ? v<=m.target : v>=m.target;
+    const pct = m.better==='low' ? Math.min(100, m.target/Math.max(v,0.001)*100) : Math.min(100, v/m.target*100);
+    const shown = m.metric.includes('(1/0)') ? Math.round(v*100)+'%' : (Math.round(v*10)/10);
+    return {value:String(shown), pct, ok};
+  }
+  return {value:'–',pct:0,ok:false};
+}
+function toggleGoal(id){
+  const k='goal_'+id; planLog[k]={done:!(planLog[k]||{}).done, at:new Date().toISOString()};
+  saveFields({planLog:{[k]:planLog[k]}}); renderAll();
+}
+function renderMilestones(){
+  const el=document.getElementById('milestones'); if(!plan||!plan.milestones){ el.innerHTML=''; return; }
+  el.innerHTML = plan.milestones.map(g=>{
+    const due=parseISO(g.due);
+    return `<div class="ms-phase"><h3>${g.phase}<span>bis ${due.getDate()}.${due.getMonth()+1}.${String(due.getFullYear()).slice(2)}</span></h3>
+      ${g.items.map(m=>{ const p=msProgress(m);
+        return `<div class="ms ${p.ok?'ok':''}"><span class="tx">${escapeHtml(m.text)}</span>
+          <span class="pv">${p.manual?`<button class="tick ${p.ok?'on':''}" aria-label="Erreicht" onclick="toggleGoal('${m.id}')">${p.ok?'✓':''}</button>`
+            :`<span class="bar"><i style="width:${p.pct}%"></i></span>${p.value}`}</span></div>`; }).join('')}
+    </div>`;
+  }).join('');
+}
+
+// ---------- Belastung (Session-RPE × Minuten) ----------
+function weekLoad(mon){
+  let sum=0;
+  for(let i=0;i<7;i++){ const iso=isoDate(addDays(mon,i)); const p=dayPlan(iso); if(!p) continue;
+    p.slots.forEach(s=>{ const lg=logOf(iso,s.code); if(lg.done && Number(lg.rpe)>0) sum += (s.dur||0)*Number(lg.rpe); }); }
+  return sum;
+}
+function renderLoad(){
+  const el=document.getElementById('loadBox'); if(!el) return;
+  const mon=startOfWeek(new Date()); const weeks=[];
+  for(let i=5;i>=0;i--){ const m=addDays(mon,-7*i); weeks.push({m, v:weekLoad(m)}); }
+  const cur=weeks[5].v, prev4=weeks.slice(1,5).map(w=>w.v), avg=prev4.reduce((a,b)=>a+b,0)/4;
+  const ratio = avg>0 ? cur/avg : null; const max=Math.max(...weeks.map(w=>w.v),1);
+  const msg = ratio===null ? 'Trag nach jeder Einheit ein, wie hart sie war (1–10). Daraus entsteht deine Belastungskurve.' :
+    ratio>1.5 ? 'Belastung steigt zu schnell (> 1,5). Verletzungsrisiko – nächste Tage reduzieren.' :
+    ratio<0.8 ? 'Deutlich weniger als sonst (< 0,8). Okay in Erholungswochen.' : 'Im optimalen Bereich (0,8–1,3).';
+  el.innerHTML = `<div class="loadbars">${weeks.map(w=>`<div class="lb"><i style="height:${Math.round(w.v/max*100)}%"></i><span>${w.m.getDate()}.${w.m.getMonth()+1}.</span></div>`).join('')}</div>
+    <div class="load-sum"><span class="mono">${Math.round(cur)}</span> Belastung diese Woche${ratio!==null?` · Verhältnis zu den letzten 4 Wochen <span class="mono">${ratio.toFixed(2)}</span>`:''}</div><p class="sub" style="margin:4px 0 0">${msg}</p>`;
+  renderWellChart();
+}
+function renderWellChart(){
+  const el=document.getElementById('wellBox'); if(!el) return;
+  const days=[]; for(let i=13;i>=0;i--){ const iso=isoDate(addDays(new Date(),-i)); days.push([iso, readinessOf(wellness[iso])]); }
+  el.innerHTML = `<div class="wellrow">${days.map(([iso,r])=>`<i title="${iso}" class="${r===null?'':r>=3.8?'g':r>=2.8?'y':'r'}"></i>`).join('')}</div><p class="sub" style="margin:6px 0 0">Check-in der letzten 14 Tage</p>`;
+}
+// ---------- Videos ----------
+function addVideo(){
+  const url=document.getElementById('vUrl').value.trim(); if(!/^https?:\/\//.test(url)){ alert('Bitte einen Link einfügen (z. B. iCloud-Link aus der Fotos-App).'); return; }
+  const v={id:uid('v'), date:document.getElementById('vDate').value||today(), cat:document.getElementById('vCat').value, url, note:document.getElementById('vNote').value.trim()};
+  videos.unshift(v); saveFields({videos}); ['vUrl','vNote'].forEach(i=>document.getElementById(i).value=''); renderVideos(); toast('Video gespeichert');
+}
+function deleteVideo(id){ if(!confirm('Video-Link löschen?')) return; videos=videos.filter(v=>v.id!==id); saveFields({videos}); renderVideos(); }
+function renderVideos(){
+  const el=document.getElementById('videoList'); if(!el) return;
+  document.getElementById('vCat').innerHTML = document.getElementById('vCat').innerHTML || CATS.map(c=>`<option value="${c.k}">${c.l}</option>`).join('');
+  const vd=document.getElementById('vDate'); if(vd && !vd.value) vd.value=today();
+  el.innerHTML = videos.length ? videos.map(v=>{ const c=CAT[v.cat]||CAT.allgemein;
+    return `<div class="vid"><span class="c" style="background:${c.c}"></span><a href="${escapeHtml(v.url)}" target="_blank" rel="noopener">${escapeHtml(v.note||c.l+'-Video')}</a><span class="mono sub">${v.date}</span><button class="icon-btn" aria-label="Löschen" onclick="deleteVideo('${v.id}')">✕</button></div>`; }).join('')
+    : '<p class="sub" style="margin:0">Noch keine Videos. Tipp: Fotos-App → Video → Teilen → „iCloud-Link kopieren“.</p>';
+}
+// ---------- Live-Modus am Platz ----------
+let live=null;
+function startLive(id){
+  const t=tests.find(x=>x.id===id); if(!t) return;
+  live={tid:id, zi:0, b:0, z:t.zones.map(()=>({in:0,ziel:0})), hist:[]}; renderLive();
+}
+function liveHit(kind){
+  const t=tests.find(x=>x.id===live.tid); const z=live.z[live.zi];
+  if(kind==='ziel'){ z.ziel++; z.in++; } else if(kind==='in'){ z.in++; }
+  live.hist.push([live.zi,kind]); live.b++;
+  if(live.b>=t.zones[live.zi].n){ live.zi++; live.b=0; }
+  if(navigator.vibrate) navigator.vibrate(15);
+  renderLive();
+}
+function liveUndo(){
+  if(!live.hist.length) return; const t=tests.find(x=>x.id===live.tid);
+  const [zi,kind]=live.hist.pop(); const z=live.z[zi];
+  if(kind==='ziel'){ z.ziel--; z.in--; } else if(kind==='in'){ z.in--; }
+  live.zi=zi; live.b=live.hist.filter(h=>h[0]===zi).length; renderLive();
+}
+function liveSave(){
+  const t=tests.find(x=>x.id===live.tid); const link=document.getElementById('liveVideo'); const url=link?link.value.trim():'';
+  const r={id:uid('r'), date:today(), note:'Live', z:live.z};
+  if(/^https?:\/\//.test(url)){ r.video=url; videos.unshift({id:uid('v'), date:today(), cat:t.cat, url, note:t.name}); }
+  t.results=(t.results||[]).concat([r]); saveFields({tests, videos}); live=null; renderLive(); renderAll(); toast('Test gespeichert');
+}
+function renderLive(){
+  const el=document.getElementById('liveOverlay');
+  if(!live){ el.style.display='none'; el.innerHTML=''; return; }
+  const t=tests.find(x=>x.id===live.tid); el.style.display='flex';
+  if(live.zi>=t.zones.length){
+    const tot=zoneTotals(t,{z:live.z});
+    el.innerHTML=`<div class="live-card"><div class="live-h">${escapeHtml(t.name)}</div><div class="live-big">${tot.zielPct}%</div><div class="sub">Ziel · ${tot.inPct}% im Feld</div>
+      <label for="liveVideo">Video-Link (optional)</label><input type="text" id="liveVideo" placeholder="iCloud-Link">
+      <button class="btn" style="width:100%" onclick="liveSave()">Speichern</button><button class="btn link" onclick="liveUndo()">Letzten Ball zurück</button></div>`;
+    return;
+  }
+  const z=t.zones[live.zi];
+  el.innerHTML=`<div class="live-card"><div class="live-h">${escapeHtml(t.name)} <button class="icon-btn" onclick="if(confirm('Test abbrechen?')){live=null;renderLive();}">✕</button></div>
+    <div class="live-zone">${escapeHtml(z.name)}</div><div class="sub">Ball ${live.b+1} von ${z.n} · Zone ${live.zi+1}/${t.zones.length}</div>
+    <div class="live-btns"><button class="lz" onclick="liveHit('ziel')">Ziel</button><button class="li" onclick="liveHit('in')">Im Feld</button><button class="lf" onclick="liveHit('out')">Fehler</button></div>
+    <div class="sub mono">${live.z.map((v,i)=>`${i===live.zi?'▸':''}${v.ziel}/${v.in}`).join('  ')}</div>
+    <button class="btn link" onclick="liveUndo()">Letzten Ball zurück</button></div>`;
+}
+
+// ============================================================
+// Rendering & Navigation
+// ============================================================
+function renderStats(){
+  const mon=startOfWeek(new Date()); let total=0, done=0, mt=0, mtDone=0;
+  for(let i=0;i<7;i++){ const iso=isoDate(addDays(mon,i)); const p=dayPlan(iso); if(!p) continue; p.slots.forEach(s=>{
+    if(s.code==='mt'){ mt++; if(isDone(iso,'mt')) mtDone++; return; }
+    if(s.rest || !['e1','e2','tl'].includes(s.code)) return; total++; if(isDone(iso,s.code)) done++; }); }
+  document.getElementById('stWeek').textContent = total ? done+'/'+total : '–';
+  document.getElementById('stMental').textContent = mt ? mtDone+'/'+mt : '–';
+  const st = findTest('Serve-Test 40') || tests.find(t=>t.kind==='zones'&&t.cat==='serve');
+  const rs = st ? sortedResults(st) : [];
+  document.getElementById('stServe').textContent = rs.length ? zoneTotals(st, rs[rs.length-1]).zielPct+'%' : '–';
+}
+function renderAll(){
+  renderHeute(); renderWoche(); renderLearnings(); renderMilestones(); renderTests(); renderChecklist(); renderStats(); renderLoad(); renderVideos(); renderLive(); renderCoach();
+  const old=[['trainingseinheiten','Trainingseinheiten'],['notizen','Notizen'],['matches','Matches']]
+    .map(([f,l])=>(raw[f]||[]).length?`${(raw[f]||[]).length} ${l}`:null).filter(Boolean);
+  document.getElementById('archiveInfo').textContent = old.length ? 'Aus der alten Version (nicht gelöscht, als Learnings übernommen): '+old.join(', ')+'.' : '';
+}
+function switchTab(tab){
+  if(!document.getElementById('view-'+tab)) tab='heute';
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v.id==='view-'+tab));
+  if(tab==='fortschritt') renderTests();
+  if(location.hash!=='#'+tab) history.replaceState(null,'','#'+tab);
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+document.getElementById('clInput').addEventListener('keydown',e=>{ if(e.key==='Enter') addChecklistItem(); });
+document.getElementById('webcalLink').href='webcal://'+APP_HOST+'/training.ics';
+document.querySelectorAll('.host-ics').forEach(e=>e.textContent='https://'+APP_HOST+'/training.ics');
+document.querySelectorAll('.host-inbox').forEach(e=>e.textContent='https://'+APP_HOST+'/#inbox=');
+document.getElementById('ntCat').innerHTML = CATS.map(c=>`<option value="${c.k}">${c.l}</option>`).join('');
+document.getElementById('protocols').innerHTML = PROTOCOLS.map(p=>`<details class="proto"><summary>${p.t}</summary><div class="body">${p.h}</div></details>`).join('');
+window.addEventListener('hashchange',()=>{ captureInbox(); if(pendingInbox) processInbox(); else switchTab(location.hash.slice(1)); });
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=> navigator.serviceWorker.register('sw.js').catch(e=>console.warn('SW fehlgeschlagen',e)));
+}
+
+// ============================================================
+// Start
+// ============================================================
+(function initApp(){
+  captureInbox();
+  if(location.hash && !location.hash.startsWith('#inbox=')) switchTab(location.hash.slice(1));
+  viewDate = today();
+  loadPlan();
+  if(!FIREBASE_CONFIG.projectId){ setAuthStatus('config.js fehlt – bitte „node tools/build.mjs“ ausführen und neu deployen.',true); return; }
+  if(typeof firebase==='undefined'){ setAuthStatus('Keine Verbindung – Firebase konnte nicht geladen werden.',true); return; }
+  firebase.initializeApp(FIREBASE_CONFIG);
+  db=firebase.firestore();
+  try{ db.enablePersistence({synchronizeTabs:true}); }catch(e){ console.warn('Offline-Persistenz nicht verfügbar:',e); }
+  auth=firebase.auth();
+  auth.getRedirectResult().catch(e=>{ if(e&&e.code) setAuthStatus(translateAuthError(e),true); });
+  auth.onAuthStateChanged(user=>{
+    if(user){
+      cloudDocRef=db.collection('journals').doc(user.uid);
+      document.getElementById('syncOverlay').style.display='none';
+      const isGoogle=user.providerData.some(p=>p.providerId==='google.com');
+      document.getElementById('currentUserEmail').textContent=user.email+(isGoogle?' (Google)':'');
+      const notice=document.getElementById('emailVerifyNotice');
+      if(user.providerData.some(p=>p.providerId==='password') && !user.emailVerified){
+        notice.style.display='block'; notice.innerHTML='E-Mail noch nicht bestätigt. <button class="btn link" onclick="resendVerification()">Erneut senden</button>';
+      } else notice.style.display='none';
+      serverReady=false; setupDone=false;
+      startRealtimeSync();
+      // Offline-Fallback: nach 8 s mit dem lokalen Stand weiterarbeiten
+      setTimeout(()=>{ if(!serverReady && !navigator.onLine){ serverReady=true; maybeSetup(); } }, 8000);
+    } else {
+      if(unsubscribeSnapshot) unsubscribeSnapshot();
+      document.getElementById('syncOverlay').style.display='flex';
+    }
+  });
+})();
+</script>
+</body>
+</html>

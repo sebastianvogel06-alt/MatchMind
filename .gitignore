@@ -1,0 +1,18 @@
+# ---- PRIVAT: bleibt nur bei dir ----
+/profile/
+/config.json
+/.firebaserc
+matchmind-backup-*.json
+
+# ---- generiert von tools/build.mjs ----
+public/config.js
+public/plan.json
+public/training.ics
+public/learnings.json
+public/coach/coach_io.py
+
+# ---- System ----
+.DS_Store
+.firebase/
+node_modules/
+*.log

@@ -1,0 +1,12 @@
+{
+  "firebase": {
+    "apiKey": "DEIN-API-KEY",
+    "authDomain": "DEIN-PROJEKT.firebaseapp.com",
+    "projectId": "DEIN-PROJEKT",
+    "storageBucket": "DEIN-PROJEKT.firebasestorage.app",
+    "messagingSenderId": "000000000000",
+    "appId": "1:000000000000:web:0000000000000000"
+  },
+  "host": "DEIN-PROJEKT.web.app",
+  "coachCode": ""
+}
