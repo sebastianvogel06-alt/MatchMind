@@ -976,7 +976,7 @@ async function loadPlan(){
   renderAll();
 }
 const MAIN_SLOTS=['e1','e2'];
-const SLOT_LABEL={mo:'Morgen',e1:'Einheit 1',e2:'Einheit 2',tl:'Team Lift',mt:'Mental',ab:'Abend'};
+const SLOT_LABEL={mo:'Morgen',e1:'Einheit 1',e2:'Einheit 2',tl:'Kraft',mt:'Mental',ab:'Abend'};
 function dayPlan(iso){
   const d = plan && plan.days[iso];
   const custom = (customSlots[iso]||[]).map(c=>customSession(c, iso));

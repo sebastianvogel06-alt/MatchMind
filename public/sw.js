@@ -1,4 +1,4 @@
-const CACHE_NAME = 'matchmind-v10';
+const CACHE_NAME = 'matchmind-v11';
 const CORE_ASSETS = [
   './',
   './index.html',

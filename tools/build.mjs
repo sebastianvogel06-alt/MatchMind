@@ -64,6 +64,7 @@ const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MatchMind//Trainings
   'X-WR-CALNAME:🎾 MatchMind Training', 'X-WR-CALDESC:Dein Trainingsplan aus MatchMind', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H'];
 for (const [date, day] of Object.entries(days)) for (const [code, time, id] of day.s) {
   const s = S[id], d = date.replace(/-/g, '');
+  if (!s.dur) continue; // z. B. „Kein Tennis heute“ – kein Kalendertermin
   const desc = [`→ ${s.cue}`, s.focus, '', ...s.blocks.map(([m, t]) => `${m}′  ${t}`), ...(s.why ? ['', 'Warum: ' + s.why] : []), ...(s.apply ? ['Morgen: ' + s.apply] : []), ...((s.links || []).map(([l, u]) => `${l}: ${u}`)), '', ROLE[s.coach] || '', `${APP}/#heute`].join('\n');
   lines.push('BEGIN:VEVENT', `UID:mm-${date}-${code}@${uidHost}`, `DTSTAMP:${stamp}`,
     `DTSTART:${d}T${time.replace(':', '')}00`, `DTEND:${d}T${addMin(time, s.dur)}00`,
