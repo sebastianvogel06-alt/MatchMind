@@ -24,7 +24,7 @@ const APP = `https://${HOST}`;
 const profileDir = existsSync(P('profile', 'plan.mjs')) ? P('profile') : P('examples', 'profile');
 if (profileDir.includes('examples')) console.warn('⚠  Kein eigenes Profil in profile/ – nutze das Beispiel-Profil.');
 const prof = await import(pathToFileURL(join(profileDir, 'plan.mjs')).href);
-const { PLAYER, PHASES, TEAM, SUMMARIES, MILESTONES, S, ALT = {}, T, WEEK, MENTAL, EVENING_MOB, OVERRIDES = {} } = prof;
+const { PLAYER, PHASES, TEAM, SUMMARIES, MILESTONES, S, ALT = {}, T, WEEK, MENTAL_SEQ, MENTAL_FIRST = {}, MENTAL_SUNDAY = 'mt_review', EVENING_MOB, OVERRIDES = {}, ROUTINE_START = null } = prof;
 for (const [alt, ids] of Object.entries(ALT)) for (const id of ids) { if (!S[id]) throw new Error('ALT: ' + id); S[id].alt = alt; }
 
 // ---------- plan.json ----------
@@ -34,14 +34,27 @@ function* dateRange(from, to) {
 }
 const iso = d => d.toISOString().slice(0, 10);
 const days = {};
-for (const ph of PHASES) for (const d of dateRange(ph.from, ph.to)) {
-  const key = iso(d), wd = d.getUTCDay();
-  const [e1, e2, tl, mtOv] = OVERRIDES[key] || WEEK[ph.id][wd];
-  const s = [['mo', T.mo, 'mob_morning'], ['e1', T.e1, e1]];
-  if (e2) s.push(['e2', T.e2, e2]);
-  if (tl) s.push(['tl', T.tl, tl]);
-  s.push(['mt', T.mt, mtOv || MENTAL[ph.id][wd]], ['ab', T.ab, EVENING_MOB[wd]]);
-  days[key] = { p: ph.id, s };
+for (const ph of PHASES) {
+  let lesson = 0; // Mental-Lektionen der Reihe nach, ab Routinen-Start
+  for (const d of dateRange(ph.from, ph.to)) {
+    const key = iso(d), wd = d.getUTCDay();
+    const [e1, e2, tl, mtOv] = OVERRIDES[key] || WEEK[ph.id][wd];
+    const routines = !ROUTINE_START || key >= ROUTINE_START;
+    const s = [];
+    if (routines) s.push(['mo', T.mo, 'mob_morning']);
+    s.push(['e1', T.e1, e1]);
+    if (e2) s.push(['e2', T.e2, e2]);
+    if (tl) s.push(['tl', T.tl, tl]);
+    if (routines) {
+      let mt = mtOv;
+      if (!mt) {
+        if (wd === 0) mt = MENTAL_SUNDAY;
+        else { const seq = MENTAL_SEQ[ph.id]; mt = (lesson === 0 && MENTAL_FIRST[ph.id]) ? MENTAL_FIRST[ph.id] : seq[(lesson - (MENTAL_FIRST[ph.id] ? 1 : 0)) % seq.length]; lesson++; }
+      }
+      s.push(['mt', T.mt, mt], ['ab', T.ab, EVENING_MOB[wd]]);
+    }
+    days[key] = { p: ph.id, s };
+  }
 }
 for (const id of new Set(Object.values(days).flatMap(d => d.s.map(x => x[2])))) if (!S[id]) throw new Error('Unbekannte Einheit: ' + id);
 const plan = { version: 4, generatedAt: new Date().toISOString(), player: { name: PLAYER.name, goal: PLAYER.goal }, phases: PHASES, team: TEAM, summaries: SUMMARIES, milestones: MILESTONES, sessions: S, days };

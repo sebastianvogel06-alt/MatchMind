@@ -351,11 +351,16 @@ export const WEEK = {
   p3: { 1: ['p3_mo1', 'team90_s1r', 'tl_upper'], 2: ['p3_di1', 'team_tiefe'], 3: ['p3_mi1', 'team90_start', 'tl_lower'],
         4: ['p3_do1', 'team_netz'], 5: ['p3_fr1', 'team_match'], 6: ['p3_sa1', 'p3_sa2'], 0: ['rest'] },
 };
-export const MENTAL = {
-  p1: { 1: 'mt_p1_1', 2: 'mt_p1_2', 3: 'mt_p1_3', 4: 'mt_p1_4', 5: 'mt_p1_5', 6: 'mt_p1_6', 0: 'mt_review' },
-  p2: { 1: 'mt_p2_1', 2: 'mt_p2_2', 3: 'mt_p2_3', 4: 'mt_p2_4', 5: 'mt_p2_5', 6: 'mt_p2_6', 0: 'mt_review' },
-  p3: { 1: 'mt_p3_1', 2: 'mt_p3_2', 3: 'mt_p3_3', 4: 'mt_p3_4', 5: 'mt_p3_5', 6: 'mt_p3_6', 0: 'mt_review' },
+// Mental-Lektionen laufen der Reihe nach. Sonntag = Wochen-Review.
+export const MENTAL_SEQ = {
+  p1: ['mt_p1_1', 'mt_p1_2', 'mt_p1_3', 'mt_p1_4', 'mt_p1_5', 'mt_p1_6'],
+  p2: ['mt_p2_1', 'mt_p2_2', 'mt_p2_3', 'mt_p2_4', 'mt_p2_5', 'mt_p2_6'],
+  p3: ['mt_p3_1', 'mt_p3_2', 'mt_p3_3', 'mt_p3_4', 'mt_p3_5', 'mt_p3_6'],
 };
+export const MENTAL_FIRST = {};
+export const MENTAL_SUNDAY = 'mt_review';
+// Optional: Routinen (Mobility, Mental) erst ab diesem Datum
+export const ROUTINE_START = null;
 export const EVENING_MOB = { 1: 'mob_b', 2: 'mob_a', 3: 'mob_b', 4: 'mob_a', 5: 'mob_b', 6: 'mob_a', 0: 'mob_a' };
 export const OVERRIDES = {
   '2026-12-15': ['travel'], '2026-12-24': ['holiday'], '2026-12-25': ['holiday'], '2026-12-26': ['p2_mob'],
