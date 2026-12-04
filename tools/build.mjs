@@ -24,7 +24,7 @@ const APP = `https://${HOST}`;
 const profileDir = existsSync(P('profile', 'plan.mjs')) ? P('profile') : P('examples', 'profile');
 if (profileDir.includes('examples')) console.warn('⚠  Kein eigenes Profil in profile/ – nutze das Beispiel-Profil.');
 const prof = await import(pathToFileURL(join(profileDir, 'plan.mjs')).href);
-const { PLAYER, PHASES, TEAM, SUMMARIES, MILESTONES, S, ALT = {}, T, WEEK, MENTAL_SEQ, MENTAL_FIRST = {}, MENTAL_SUNDAY = 'mt_review', EVENING_MOB, OVERRIDES = {}, ROUTINE_START = null } = prof;
+const { PLAYER, PHASES, TEAM, SUMMARIES, MILESTONES, S, ALT = {}, T, WEEK, MENTAL_SEQ, MENTAL_FIRST = {}, MENTAL_SUNDAY = 'mt_review', EVENING_MOB, OVERRIDES = {}, ROUTINE_START = null, MENTAL_START = null } = prof;
 for (const [alt, ids] of Object.entries(ALT)) for (const id of ids) { if (!S[id]) throw new Error('ALT: ' + id); S[id].alt = alt; }
 
 // ---------- plan.json ----------
@@ -45,13 +45,15 @@ for (const ph of PHASES) {
     s.push(['e1', T.e1, e1]);
     if (e2) s.push(['e2', T.e2, e2]);
     if (tl) s.push(['tl', T.tl, tl]);
+    const mentalOn = routines && (!MENTAL_START || key >= MENTAL_START);
     if (routines) {
-      let mt = mtOv;
-      if (!mt) {
+      let mt = mentalOn ? mtOv : 'mt_off';
+      if (mentalOn && !mt) {
         if (wd === 0) mt = MENTAL_SUNDAY;
         else { const seq = MENTAL_SEQ[ph.id]; mt = (lesson === 0 && MENTAL_FIRST[ph.id]) ? MENTAL_FIRST[ph.id] : seq[(lesson - (MENTAL_FIRST[ph.id] ? 1 : 0)) % seq.length]; lesson++; }
       }
-      s.push(['mt', T.mt, mt], ['ab', T.ab, EVENING_MOB[wd]]);
+      if (mt && mt !== 'mt_off') s.push(['mt', T.mt, mt]);
+      s.push(['ab', T.ab, EVENING_MOB[wd]]);
     }
     days[key] = { p: ph.id, s };
   }
