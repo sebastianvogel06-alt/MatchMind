@@ -38,13 +38,17 @@ for (const ph of PHASES) {
   let lesson = 0; // Mental-Lektionen der Reihe nach, ab Routinen-Start
   for (const d of dateRange(ph.from, ph.to)) {
     const key = iso(d), wd = d.getUTCDay();
-    const [e1, e2, tl, mtOv] = OVERRIDES[key] || WEEK[ph.id][wd];
+    const ov = OVERRIDES[key];
+    let e1, e2, tl, mtOv, moOv, times = {};
+    if (ov && !Array.isArray(ov)) ({ e1, e2, tl, mt: mtOv, mo: moOv, times = {} } = ov);
+    else [e1, e2, tl, mtOv] = ov || WEEK[ph.id][wd];
     const routines = !ROUTINE_START || key >= ROUTINE_START;
     const s = [];
-    if (routines) s.push(['mo', T.mo, 'mob_morning']);
-    s.push(['e1', T.e1, e1]);
-    if (e2) s.push(['e2', T.e2, e2]);
-    if (tl) s.push(['tl', T.tl, tl]);
+    if (routines) s.push(['mo', times.mo || T.mo, moOv || 'mob_morning']);
+    s.push(['e1', times.e1 || T.e1, e1]);
+    if (e2) s.push(['e2', times.e2 || T.e2, e2]);
+    if (tl) s.push(['tl', times.tl || T.tl, tl]);
+    s.sort((a, b) => a[1].localeCompare(b[1]));
     const mentalOn = routines && (!MENTAL_START || key >= MENTAL_START);
     if (routines) {
       let mt = mentalOn ? mtOv : 'mt_off';
@@ -73,6 +77,7 @@ function fold(line) {
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 const addMin = (t, m) => { const [h, mm] = t.split(':').map(Number); const x = h * 60 + mm + m; return String(Math.floor(x / 60)).padStart(2, '0') + String(x % 60).padStart(2, '0'); };
 const ICON = { mo: '🧘 ', ab: '🧘 ', mt: '🧠 ', tl: '🏋️ ', e1: '🎾 ', e2: '🎾 ' };
+const iconFor = (s, code) => s.rest ? '🛌 ' : s.match ? '' : ICON[code];
 const ROLE = Object.fromEntries(TEAM.map(t => [t.id, t.role]));
 const uidHost = fb.projectId;
 const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MatchMind//Trainingsplan//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
@@ -83,7 +88,7 @@ for (const [date, day] of Object.entries(days)) for (const [code, time, id] of d
   const desc = [`→ ${s.cue}`, s.focus, '', ...s.blocks.map(([m, t]) => `${m}′  ${t}`), ...(s.why ? ['', 'Warum: ' + s.why] : []), ...(s.apply ? ['Morgen: ' + s.apply] : []), ...((s.links || []).map(([l, u]) => `${l}: ${u}`)), '', ROLE[s.coach] || '', `${APP}/#heute`].join('\n');
   lines.push('BEGIN:VEVENT', `UID:mm-${date}-${code}@${uidHost}`, `DTSTAMP:${stamp}`,
     `DTSTART:${d}T${time.replace(':', '')}00`, `DTEND:${d}T${addMin(time, s.dur)}00`,
-    `SUMMARY:${esc((s.rest ? '🛌 ' : ICON[code]) + s.title)}`, `DESCRIPTION:${esc(desc)}`, `URL:${APP}/#heute`, 'END:VEVENT');
+    `SUMMARY:${esc(iconFor(s, code) + s.title)}`, `DESCRIPTION:${esc(desc)}`, `URL:${APP}/#heute`, 'END:VEVENT');
 }
 lines.push('END:VCALENDAR');
 writeFileSync(P('public', 'training.ics'), lines.map(fold).join('\r\n') + '\r\n');

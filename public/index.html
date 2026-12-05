@@ -1052,8 +1052,8 @@ function renderHeute(){
   document.getElementById('phaseLabel').textContent = dp && dp.phase ? dp.phase.name : '';
   renderReadiness();
   const court = document.getElementById('courtWrap'), tl = document.getElementById('timeline');
-  const matchDay = dp && dp.slots.some(s=>s.ctype==='match');
-  document.getElementById('matchBanner').innerHTML = matchDay ? `<div class="banner"><b>Matchtag.</b> Einheit 1 nur aktivierend (20′ locker + 10 Aufschläge mit Routine), kein Lift. Start-Protokoll und Rückstand-Skript unter „Match“. Danach Match-Statistik eintragen.</div>` : '';
+  const matchDay = dp && dp.slots.some(s=>s.ctype==='match'||s.match);
+  document.getElementById('matchBanner').innerHTML = matchDay ? `<div class="banner"><b>Matchtag.</b> Pre-Match-Routine, Start-Protokoll und Rückstand-Skript findest du unter „Match“. Danach Match-Statistik eintragen. Viel Spaß – spiel frei!</div>` : '';
   if(!dp){
     court.innerHTML = `<div class="court single"><div class="half"><h3>${plan?'Noch kein Plan für diesen Tag':'Plan wird geladen…'}</h3><p class="cue">${plan?'Ab Mitte Februar planen wir wochenweise nach deinen Matches.':''}</p></div></div>`;
     tl.innerHTML=''; document.getElementById('pins').innerHTML=''; return;
