@@ -628,7 +628,7 @@ function startRealtimeSync(){
     if(!snap.metadata.fromCache) serverReady = true;
     renderAll();
     maybeSetup();
-    if(serverReady){ startCoach(); scheduleCoachPush(); }
+    if(serverReady){ startCoach(); scheduleCoachPush(); checkNewPlan(); }
   }, err=> console.error('Sync-Fehler:', err));
 }
 // Ein einziger atomarer Write für alle übergebenen Felder (siehe Bug-Historie: nie mehrere saveKey hintereinander).
@@ -973,7 +973,19 @@ const PROTOCOLS = [
 async function loadPlan(){
   try{ const res = await fetch('plan.json', {cache:'no-cache'}); plan = await res.json(); }
   catch(e){ console.warn('Plan nicht geladen', e); plan = null; }
-  renderAll();
+  renderAll(); checkNewPlan();
+}
+// Neuer Plan veröffentlicht → alte Anpassungen ab heute verwerfen, damit immer der neueste Plan gilt
+function checkNewPlan(){
+  if(!plan || !plan.generatedAt || !serverReady || !cloudDocRef) return;
+  if(raw.planSeen === plan.generatedAt) return;
+  const t = today(), clear = {};
+  Object.keys(planOverrides).forEach(k=>{ if(k.slice(0,10) >= t && planOverrides[k]) clear[k] = null; });
+  Object.keys(clear).forEach(k=> planOverrides[k] = null);
+  raw.planSeen = plan.generatedAt;
+  const fields = {planSeen: plan.generatedAt}; if(Object.keys(clear).length) fields.planOverrides = clear;
+  saveFields(fields); renderAll();
+  if(Object.keys(clear).length) toast('Neuer Plan geladen');
 }
 const MAIN_SLOTS=['e1','e2'];
 const SLOT_LABEL={mo:'Morgen',e1:'Einheit 1',e2:'Einheit 2',tl:'Kraft',mt:'Mental',ab:'Abend'};
