@@ -106,7 +106,9 @@
     .court:not(.single) .half + .half{border-top:3px solid var(--chalk);margin:0 -9px;padding:22px 27px 18px;}
   }
 
-  .timeline{margin-top:14px;border-top:1px solid var(--line-2);}
+  .timeline{margin-top:6px;}
+  .court.in-line{margin:12px 0;}
+  .timeline > .tl-row:first-child{border-top:1px solid var(--line-2);}
   .tl-row{border-bottom:1px solid var(--line-2);}
   .tl-head{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:11px 2px;cursor:pointer;}
   .tl-head .tm{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--dim);}
@@ -1070,32 +1072,36 @@ function renderHeute(){
     court.innerHTML = `<div class="court single"><div class="half"><h3>${plan?'Noch kein Plan für diesen Tag':'Plan wird geladen…'}</h3><p class="cue">${plan?'Ab Mitte Februar planen wir wochenweise nach deinen Matches.':''}</p></div></div>`;
     tl.innerHTML=''; document.getElementById('pins').innerHTML=''; return;
   }
-  const main = dp.slots.filter(s=>MAIN_SLOTS.includes(s.code));
-  court.innerHTML = main.length ? `<div class="court ${main.length===1?'single':''}">${main.map(s=>{
+  // Eine Zeitleiste von morgens bis abends; Tennis-Einheiten als Platz-Karten darin
+  const courtCard = s=>{
     const done=isDone(viewDate,s.code), key=viewDate+s.code, open=openSlots.has(key);
-    return `<div class="half ${done?'done':''}">
-      <div class="top"><div><span class="time">${s.time}</span><span class="meta">${s.rest?'Ruhetag':s.dur+' min'}${s.overridden?' · getauscht':''}</span></div>
-        <button class="check ${done?'on':''}" aria-label="Erledigt" onclick="toggleDone('${viewDate}','${s.code}')">${done?'✓':''}</button></div>
+    return `<div class="court single in-line"><div class="half ${done?'done':''}">
+      <div class="top"><div><span class="time">${s.time}</span><span class="meta">${s.rest?'Ruhetag':(s.dur?s.dur+' min':'')}${s.overridden?' · angepasst':''}</span></div>
+        ${s.rest&&!s.dur?'':`<button class="check ${done?'on':''}" aria-label="Erledigt" onclick="toggleDone('${viewDate}','${s.code}')">${done?'✓':''}</button>`}</div>
       <h3>${escapeHtml(s.title)}</h3>
       <p class="cue">${escapeHtml(s.cue)}</p>
       <button class="more" onclick="toggleSlot('${key}')">${open?'Weniger':'Ablauf'}</button>
       <div class="detail ${open?'open':''}">${slotDetailHtml(s, viewDate)}</div>
-    </div>`;}).join('')}</div>` : '';
-  const rest = dp.slots.filter(s=>!MAIN_SLOTS.includes(s.code));
-  tl.innerHTML = rest.map(s=>{
+    </div></div>`;
+  };
+  const rowItem = s=>{
     const done=isDone(viewDate,s.code), key=viewDate+s.code, open=openSlots.has(key);
     const cls = s.custom ? 'cu' : s.code;
     return `<div class="tl-row ${cls} ${done?'done':''}">
       <div class="tl-head" onclick="toggleSlot('${key}')">
         <span class="tm">${s.time}</span>
-        <div><div class="tt">${escapeHtml(s.title)}${s.overridden?' <small>· getauscht</small>':''}</div><div class="tk">${s.custom?s.label:SLOT_LABEL[s.code]}${s.dur?' · '+s.dur+' min':''}${s.cue?' · '+escapeHtml(s.cue):''}</div></div>
+        <div><div class="tt">${escapeHtml(s.title)}${s.overridden?' <small>· angepasst</small>':''}</div><div class="tk">${s.custom?s.label:SLOT_LABEL[s.code]}${s.dur?' · '+s.dur+' min':''}${s.cue?' · '+escapeHtml(s.cue):''}</div></div>
         <button class="check ${cls} ${done?'on':''}" aria-label="Erledigt" onclick="event.stopPropagation();toggleDone('${viewDate}','${s.code}')">${done?'✓':''}</button>
       </div>
       <div class="detail ${open?'open':''}">${slotDetailHtml(s, viewDate)}</div>
-    </div>`;}).join('') + `<button class="add-slot" onclick="toggleCustomForm()">+ Termin (Physio, Match, eigenes)</button><div id="customForm"></div>`;
+    </div>`;
+  };
+  court.innerHTML = '';
+  tl.innerHTML = dp.slots.map(s=> (MAIN_SLOTS.includes(s.code) && !s.custom) ? courtCard(s) : rowItem(s)).join('')
+    + `<button class="add-slot" onclick="toggleCustomForm()">+ Termin (Physio, Match, eigenes)</button><div id="customForm"></div>`;
   const cats = new Set(dp.slots.map(s=>s.cat));
   const pins = learnings.filter(l=>l.pinned).sort((a,b)=>(cats.has(b.cat)?1:0)-(cats.has(a.cat)?1:0)).slice(0,3);
-  document.getElementById('pins').innerHTML = pins.length ? `<h2 class="sec">Merk dir heute</h2>`+pins.map(l=>`<div class="pin" style="border-color:${(CAT[l.cat]||CAT.allgemein).c}">${escapeHtml(l.text)}</div>`).join('') : '';
+  document.getElementById('pins').innerHTML = pins.length ? `<h2 class="sec">Deine Kern-Learnings</h2>`+pins.map(l=>`<div class="pin" style="border-color:${(CAT[l.cat]||CAT.allgemein).c}">${escapeHtml(l.text)}</div>`).join('') : '';
 }
 // ---------- Eigene Termine: Physio, Match, eigenes ----------
 const CUSTOM_TYPES = { physio:{label:'Physio', title:'Physio', dur:45}, match:{label:'Match', title:'Match', dur:150}, turnier:{label:'Turnier', title:'Turnier', dur:240}, eigen:{label:'Eigenes', title:'Eigener Termin', dur:60} };
