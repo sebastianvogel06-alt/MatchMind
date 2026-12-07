@@ -618,7 +618,8 @@ function applyData(data){
   planOverrides = raw.planOverrides || {};
   customSlots = raw.customSlots || {};
   coachToken = raw.coachToken || null;
-  coachSessions = raw.coachSessions || {};
+  try{ coachSessions = raw.coachSessionsJson ? JSON.parse(raw.coachSessionsJson) : (raw.coachSessions || {}); }catch(e){ coachSessions = {}; }
+  journal = raw.journal || [];
   coachApplied = raw.coachApplied || [];
   coachMsgs = raw.coachMsgs || [];
   coachNotes = raw.coachNotes || [];
@@ -643,7 +644,7 @@ function saveFields(fields){
 // Coach-Verbindung: App spiegelt Daten nach coach/{code}; der tägliche Coach-Check
 // (Claude) liest sie, wertet aus und schreibt „out“ zurück. Die App wendet das einmal an.
 // ============================================================
-let coachToken=null, coachSessions={}, coachApplied=[], coachMsgs=[], coachNotes=[];
+let coachToken=null, coachSessions={}, coachApplied=[], coachMsgs=[], coachNotes=[], journal=[];
 let coachUnsub=null, coachPushTimer=null, coachLastPush=0;
 function coachRef(){ return coachToken ? db.collection('coach').doc(coachToken) : null; }
 function connectCoach(){
@@ -695,13 +696,13 @@ function buildCoachSnap(){
     tests: tests.map(t=>({name:t.name, kind:t.kind, zones:t.zones?t.zones.map(z=>z.name):undefined, metrics:t.metrics?t.metrics.map(m=>m.name):undefined,
       results: sortedResults(t).slice(-4).map(r=>t.kind==='zones'?{date:r.date, ...zoneTotals(t,r), z:r.z}:{date:r.date, v:r.v})})),
     videos: videos.slice(0,10).map(v=>({date:v.date, cat:v.cat, note:v.note})),
-    notesToCoach: coachNotes.slice(0,15), applied: coachApplied.slice(-5), coachSessions: Object.keys(coachSessions)
+    journal: journal.filter(j=>j.date>=isoDate(addDays(new Date(),-14))), notesToCoach: coachNotes.slice(0,15), applied: coachApplied.slice(-5), coachSessions: Object.keys(coachSessions)
   };
 }
 // Coach-Antwort anwenden – einmal pro id, alles in einem atomaren Write
 function applyCoach(out){
   if(!out || !out.id || coachApplied.includes(out.id)) return;
-  const L=learnings.map(l=>({...l})); let R={...rules}; const ov={}; const cs={};
+  const L=learnings.map(l=>({...l})); let R={...rules}; const ov={}; const cs={}; const doneKeys={};
   const find=id=>L.find(l=>l.id===id);
   (out.actions||[]).forEach(a=>{ try{
     if(a.type==='mergeLearnings'){ const k=find(a.keep); if(!k) return; let n=k.n||1;
@@ -711,14 +712,16 @@ function applyCoach(out){
     else if(a.type==='addLearning'){ if(!a.text||findSimilar(a.text,a.cat,L)) return; L.unshift({id:uid('l'), text:a.text, cat:CAT[a.cat]?a.cat:'allgemein', date:today(), source:'coach', key:normKey(a.text), n:1, ...(a.pinned?{pinned:true}:{})}); }
     else if(a.type==='setRules'){ if(CAT[a.cat] && Array.isArray(a.rules)) R[a.cat]=a.rules.slice(0,6); }
     else if(a.type==='addSession'){ const s=a.session; if(s&&s.id&&s.title&&Array.isArray(s.blocks)) cs[s.id]=Object.assign({cat:'allgemein', dur:60, cue:'', focus:''}, s); }
+    else if(a.type==='done'){ if(a.date && a.code){ const k=a.date+'_'+a.code; planLog[k]=Object.assign({}, planLog[k]||{}, {done:true, at:new Date().toISOString()}, a.rpe?{rpe:a.rpe}:{}, a.note?{note:a.note}:{}); doneKeys[k]=planLog[k]; } }
     else if(a.type==='override'){ if(a.date && a.code && (a.session===null || typeof a.session==='string')) ov[a.date+'_'+a.code]=a.session; }
   }catch(e){ console.warn('Coach-Aktion übersprungen', a, e); } });
   const msg={id:out.id, date:out.date||today(), message:String(out.message||''), focus:String(out.focus||'')};
   learnings=L; rules=R; Object.assign(planOverrides, ov); Object.assign(coachSessions, cs);
   coachApplied=coachApplied.concat([out.id]).slice(-30); coachMsgs=[msg].concat(coachMsgs.filter(m=>m.id!==msg.id)).slice(0,10);
   const fields={learnings, rules, coachApplied, coachMsgs};
-  if(Object.keys(cs).length) fields.coachSessions=coachSessions;
+  if(Object.keys(cs).length) fields.coachSessionsJson=JSON.stringify(coachSessions);
   if(Object.keys(ov).length) fields.planOverrides=ov;
+  if(Object.keys(doneKeys).length) fields.planLog=doneKeys;
   saveFields(fields); renderAll(); toast('Neuer Coach-Check'); scheduleCoachPush(true);
 }
 function sendCoachNote(){
@@ -1017,8 +1020,12 @@ function setRpe(iso,c,v){
 }
 function saveSlotLearning(iso,c,cat){
   const el=document.getElementById('q_'+iso+'_'+c); if(!el||!el.value.trim()) return;
-  const r = addLearningsFromText(el.value, cat, 'einheit');
-  el.value=''; toast(r.added?`${r.added} Learning${r.added>1?'s':''} gespeichert`:'Mit Bestehendem zusammengeführt.');
+  const text=el.value.trim();
+  const p=dayPlan(iso); const s=p&&p.slots.find(x=>x.code===c);
+  journal=[{id:uid('j'), date:iso, slot:c, title:s?s.title:'', text}].concat(journal).slice(0,200);
+  const r = addLearningsFromText(text, cat, 'einheit');
+  saveFields({journal});
+  el.value=''; toast('Gespeichert – dein Coach-Team wertet es aus');
 }
 let openSlots = new Set();
 function toggleSlot(key){ openSlots.has(key)?openSlots.delete(key):openSlots.add(key); renderHeute(); }
@@ -1044,7 +1051,8 @@ function slotDetailHtml(s, iso){
     <div class="who">${s.custom?'':coachRole(s.coach)}</div>
     ${swap}
     ${isDone(iso,s.code)&&!s.rest?`<div class="rpe"><span>Wie hart? (1–10)</span>${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button class="${rpe===v?'on':''}" onclick="setRpe('${iso}','${s.code}',${v})">${v}</button>`).join('')}</div>`:''}
-    <div class="quick"><textarea id="q_${iso}_${s.code}" placeholder="Learning aus dieser Einheit"></textarea>
+    ${journal.filter(j=>j.date===iso&&j.slot===s.code).map(j=>`<p class="why"><b>Notiert</b> ${escapeHtml(j.text)}</p>`).join('')}
+    <div class="quick"><textarea id="q_${iso}_${s.code}" placeholder="${s.code==='mt'?'Deine Gedanken aus der Lektion':'Learning aus dieser Einheit'}"></textarea>
     <button class="btn small" style="margin-top:6px" onclick="saveSlotLearning('${iso}','${s.code}','${s.cat||'allgemein'}')">Speichern</button>
     ${s.custom?`<button class="btn link" style="margin-left:10px" onclick="deleteCustom('${iso}','${s.cid}')">Termin löschen</button>`:''}</div>`;
 }
@@ -1344,7 +1352,7 @@ function renderChecklist(){
 // Backup
 // ============================================================
 function exportBackup(){
-  const backup = Object.assign({}, raw, {learnings, tests, planLog, checklist, videos, rules, planOverrides, customSlots, wellness, exportedAt:new Date().toISOString()});
+  const backup = Object.assign({}, raw, {learnings, tests, planLog, checklist, videos, rules, planOverrides, customSlots, wellness, journal, exportedAt:new Date().toISOString()});
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob); const a=document.createElement('a');
   a.href=url; a.download='matchmind-backup-'+today()+'.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
