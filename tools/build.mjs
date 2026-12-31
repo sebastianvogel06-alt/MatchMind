@@ -1,119 +1,82 @@
-// MatchMind – Build
-// Liest config.json + profile/ (dein privates Profil; ohne Profil: examples/profile/)
-// und erzeugt alles, was in public/ deployt wird:
-//   public/config.js, public/plan.json, public/training.ics, public/learnings.json, public/coach/coach_io.py
-//   profile/coach-prompt.txt (dein persönlicher Prompt für den täglichen Coach-Check)
-//
-//   node tools/build.mjs
-import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
+// MatchMind – Build. Liest config.json + profile/ (privat; sonst examples/profile/) + data/ und erzeugt public/{config.js,plan.json,training.ics,coach/coach_io.py,img/mob}
+import { writeFileSync, readFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
+import { EXERCISES, GROUPS, AREAS } from '../data/exercises.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const P = (...a) => join(ROOT, ...a);
+const P = (...a) => join(dirname(fileURLToPath(import.meta.url)), '..', ...a);
+const own = existsSync(P('config.json'));
+if (!own) console.warn('⚠  Keine config.json – nutze config.example.json.');
+const cfg = JSON.parse(readFileSync(P(own ? 'config.json' : 'config.example.json'), 'utf8'));
+const fb = cfg.firebase, HOST = cfg.host || `${fb.projectId}.web.app`, APP = `https://${HOST}`;
+const mine = existsSync(P('profile', 'plan.mjs')), DIR = mine ? P('profile') : P('examples', 'profile');
+if (!mine) console.warn('⚠  Kein eigenes Profil – nutze das Beispiel.');
+const load = f => import(pathToFileURL(join(DIR, f)).href);
+const pr = await load('plan.mjs'), { LEARNINGS } = await load('learnings.mjs'), { SESSIONS } = await load('sessions.mjs'), { MENTAL, MENTAL_SPECIAL } = await load('mental.mjs');
+const legacy = existsSync(join(DIR, 'legacy.json')) ? JSON.parse(readFileSync(join(DIR, 'legacy.json'), 'utf8')).legacy : {};
 
-// ---------- Konfiguration ----------
-const cfgPath = existsSync(P('config.json')) ? P('config.json') : P('config.example.json');
-const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
-if (cfgPath.endsWith('example.json')) console.warn('⚠  Keine config.json gefunden – nutze config.example.json (nur zum Ausprobieren).');
-const fb = cfg.firebase;
-const HOST = cfg.host || `${fb.projectId}.web.app`;
-const APP = `https://${HOST}`;
+// ---------- Einheiten prüfen ----------
+const S = { ...SESSIONS };
+for (const e of EXERCISES) if (pr.CUES?.[e.id]) e.cue = pr.CUES[e.id];
+for (const l of [...MENTAL, ...MENTAL_SPECIAL]) S[l.id] = l;
+const exIds = new Set(EXERCISES.map(e => e.id));
+for (const [k, s] of Object.entries(S)) for (const x of s.x || []) { const id = Array.isArray(x) ? x[0] : x; if (!exIds.has(id)) throw new Error(`Unbekannte Übung ${id} in ${k}`); }
 
-// ---------- Profil ----------
-const profileDir = existsSync(P('profile', 'plan.mjs')) ? P('profile') : P('examples', 'profile');
-if (profileDir.includes('examples')) console.warn('⚠  Kein eigenes Profil in profile/ – nutze das Beispiel-Profil.');
-const prof = await import(pathToFileURL(join(profileDir, 'plan.mjs')).href);
-const { PLAYER, PHASES, TEAM, SUMMARIES, MILESTONES, S, ALT = {}, T, WEEK, MENTAL_SEQ, MENTAL_FIRST = {}, MENTAL_SUNDAY = 'mt_review', EVENING_MOB, OVERRIDES = {}, ROUTINE_START = null, MENTAL_START = null } = prof;
-for (const [alt, ids] of Object.entries(ALT)) for (const id of ids) { if (!S[id]) throw new Error('ALT: ' + id); S[id].alt = alt; }
-
-// ---------- plan.json ----------
-function* dateRange(from, to) {
-  const d = new Date(from + 'T12:00:00Z'), end = new Date(to + 'T12:00:00Z');
-  while (d <= end) { yield new Date(d); d.setUTCDate(d.getUTCDate() + 1); }
+// ---------- Kalender bauen ----------
+const D = s => new Date(s + 'T12:00:00Z'), iso = d => d.toISOString().slice(0, 10), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); }, wd = s => D(s).getUTCDay();
+const matches = Object.fromEntries((pr.MATCHES || []).map(m => [m[0], { date: m[0], time: m[1], opp: m[2], loc: m[3], conf: m[4] }]));
+const isMatch = d => !!matches[d], legs = /^gym_legs/;
+const days = {}; let lesson = 0, st = 0;
+for (const ph of pr.PHASES) for (let d = ph.from; d <= ph.to; d = add(d, 1)) {
+  let main = (pr.DAYS?.[d] || pr.WEEK[ph.id]?.[wd(d)] || []).map(x => [...x]);
+  let mental = null;
+  if (isMatch(d)) { main = [[matches[d].time || '12:00', 'match']]; mental = 'me_post'; }
+  else if (isMatch(add(d, 1))) {
+    main = pr.TRAVEL?.[d] ? [['10:00', 'travel']] : wd(d) === 0 ? [['12:00', 'prematch']] : [['12:00', 'prematch'], ['16:00', 'team_light']]; mental = 'me_pre';
+  } else if (isMatch(add(d, -1))) main = wd(d) === 0 ? [['11:00', 'recovery']] : [['10:00', 'recovery'], ['16:00', 'team_light']];
+  else if (isMatch(add(d, 2))) main = main.map(x => legs.test(x[1]) ? [x[0], 'gym_core_s'] : x).filter(x => !/^cardio_(int|long)/.test(x[1])); // 48 h vor dem Match keine Beine, keine Intervalle
+  const m = pr.DAILY, items = [];
+  items.push([pr.MORNING_FROM?.[ph.id] || m.morning[0], m.morning[1]], ...main);
+  if (!main.some(x => /^mob_|recovery/.test(x[1]))) items.push([m.stretch[0], m.stretch[1][st++ % m.stretch[1].length]]);
+  if (!mental) mental = wd(d) === 0 ? 'me_review' : MENTAL[lesson++ % MENTAL.length].id;
+  items.push([m.mental, mental]);
+  const seen = {};
+  days[d] = items.map(([t, s]) => { if (s !== 'match' && !S[s]) throw new Error('Unbekannte Einheit ' + s); seen[s] = (seen[s] || 0) + 1; return { i: `${d}_${s}${seen[s] > 1 ? seen[s] : ''}`, t, s }; }).sort((a, b) => a.t.localeCompare(b.t));
 }
-const iso = d => d.toISOString().slice(0, 10);
-const days = {};
-for (const ph of PHASES) {
-  let lesson = 0; // Mental-Lektionen der Reihe nach, ab Routinen-Start
-  for (const d of dateRange(ph.from, ph.to)) {
-    const key = iso(d), wd = d.getUTCDay();
-    const ov = OVERRIDES[key];
-    let e1, e2, tl, mtOv, moOv, times = {};
-    if (ov && !Array.isArray(ov)) ({ e1, e2, tl, mt: mtOv, mo: moOv, times = {} } = ov);
-    else [e1, e2, tl, mtOv] = ov || WEEK[ph.id][wd];
-    const routines = !ROUTINE_START || key >= ROUTINE_START;
-    const s = [];
-    if (routines) s.push(['mo', times.mo || T.mo, moOv || 'mob_morning']);
-    s.push(['e1', times.e1 || T.e1, e1]);
-    if (e2) s.push(['e2', times.e2 || T.e2, e2]);
-    if (tl) s.push(['tl', times.tl || T.tl, tl]);
-    s.sort((a, b) => a[1].localeCompare(b[1]));
-    const mentalOn = routines && (!MENTAL_START || key >= MENTAL_START);
-    if (routines) {
-      let mt = mentalOn ? mtOv : 'mt_off';
-      if (mentalOn && !mt) {
-        if (wd === 0) mt = MENTAL_SUNDAY;
-        else { const seq = MENTAL_SEQ[ph.id]; mt = (lesson === 0 && MENTAL_FIRST[ph.id]) ? MENTAL_FIRST[ph.id] : seq[(lesson - (MENTAL_FIRST[ph.id] ? 1 : 0)) % seq.length]; lesson++; }
-      }
-      if (mt && mt !== 'mt_off') s.push(['mt', T.mt, mt]);
-      s.push(['ab', T.ab, EVENING_MOB[wd]]);
-    }
-    days[key] = { p: ph.id, s };
-  }
+const mob = existsSync(join(DIR, 'img'));
+const photos = mob ? Object.fromEntries(readdirSync(join(DIR, 'img')).filter(f => f.endsWith('.webp')).map(f => [f.slice(0, -5), 'data:image/webp;base64,' + readFileSync(join(DIR, 'img', f)).toString('base64')])) : {};
+const ex = EXERCISES.map(e => { const { mob: b, ...r } = e; return b && mob ? { ...r, mob: b } : r; });
+const learn = Object.entries(LEARNINGS).flatMap(([cat, l]) => l.map(text => ({ cat, text })));
+const out = { v: 10, built: new Date().toISOString(), player: pr.PLAYER, goal: pr.GOAL, phases: pr.PHASES, days, matches, sessions: S, exercises: ex, groups: GROUPS, areas: AREAS,
+  gameplans: pr.GAMEPLANS, rules: pr.RULES, analyses: pr.ANALYSES || [], seedlogs: pr.SEEDLOGS || [], seedpr: pr.SEEDPR || [], learn, legacy, photos };
+// Mit eigenem Coach-Code wird der Plan verschlüsselt ausgeliefert (AES-256-GCM). Lesen kann ihn nur, wer angemeldet ist und den Code hat.
+const code = /^[a-f0-9]{40}$/.test(cfg.coachCode || '') ? cfg.coachCode : null;
+rmSync(P('public', 'plan.enc'), { force: true });
+if (code) {
+  const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', createHash('sha256').update('matchmind:' + code).digest(), iv);
+  writeFileSync(P('public', 'plan.enc'), Buffer.concat([iv, c.update(JSON.stringify(out)), c.final(), c.getAuthTag()]));
 }
-for (const id of new Set(Object.values(days).flatMap(d => d.s.map(x => x[2])))) if (!S[id]) throw new Error('Unbekannte Einheit: ' + id);
-const plan = { version: 4, generatedAt: new Date().toISOString(), player: { name: PLAYER.name, goal: PLAYER.goal }, phases: PHASES, team: TEAM, summaries: SUMMARIES, milestones: MILESTONES, sessions: S, days };
-writeFileSync(P('public', 'plan.json'), JSON.stringify(plan));
+writeFileSync(P('public', 'plan.json'), code ? '{"enc":1}' : JSON.stringify(out));
 
-// ---------- training.ics (floating time: 10:00 bleibt 10:00, egal in welcher Zeitzone) ----------
+// ---------- Kalender-Abo ----------
 const esc = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-function fold(line) {
-  if (Buffer.byteLength(line, 'utf8') <= 75) return line;
-  const out = []; let cur = '', len = 0, limit = 75;
-  for (const ch of line) { const l = Buffer.byteLength(ch, 'utf8'); if (len + l > limit) { out.push(cur); cur = ''; len = 0; limit = 74; } cur += ch; len += l; }
-  out.push(cur); return out.join('\r\n ');
+const fold = line => { const o = []; let c = '', n = 0, lim = 75; for (const ch of line) { const l = Buffer.byteLength(ch); if (n + l > lim) { o.push(c); c = ''; n = 0; lim = 74; } c += ch; n += l; } o.push(c); return o.join('\r\n '); };
+const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'), exName = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
+const end = (t, m) => { const [h, mm] = t.split(':').map(Number), x = Math.min(h * 60 + mm + m, 1439); return String(Math.floor(x / 60)).padStart(2, '0') + String(x % 60).padStart(2, '0'); };
+const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MatchMind//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:MatchMind', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
+let ev = 0;
+for (const [d, list] of Object.entries(days)) for (const it of list) {
+  const m = it.s === 'match' ? matches[d] : null, s = m ? { n: `Match gegen ${m.opp}${m.conf ? ' (HCAC)' : ''}`, cue: m.loc + (m.time ? '' : ' · Uhrzeit offen'), d: 180 } : S[it.s];
+  if (!s.d) continue; ev++;
+  const body = [s.cue, '', ...(s.x || []).map(x => { const [id, sc] = Array.isArray(x) ? x : [x]; const e = exName[id]; return `${e.name}: ${sc || e.scheme}`; }), ...(s.s || []).map(x => `${x[0]} min ${x[1]}`), '', APP].join('\n');
+  L.push('BEGIN:VEVENT', `UID:${it.i}@${fb.projectId}`, `DTSTAMP:${stamp}`, `DTSTART:${d.replace(/-/g, '')}T${it.t.replace(':', '')}00`, `DTEND:${d.replace(/-/g, '')}T${end(it.t, s.d)}00`, `SUMMARY:${esc(s.n)}`, `DESCRIPTION:${esc(body)}`, 'END:VEVENT');
 }
-const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-const addMin = (t, m) => { const [h, mm] = t.split(':').map(Number); const x = h * 60 + mm + m; return String(Math.floor(x / 60)).padStart(2, '0') + String(x % 60).padStart(2, '0'); };
-const ICON = { mo: '🧘 ', ab: '🧘 ', mt: '🧠 ', tl: '🏋️ ', e1: '🎾 ', e2: '🎾 ' };
-const iconFor = (s, code) => s.rest ? '🛌 ' : s.match ? '' : ICON[code];
-const ROLE = Object.fromEntries(TEAM.map(t => [t.id, t.role]));
-const uidHost = fb.projectId;
-const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MatchMind//Trainingsplan//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-  'X-WR-CALNAME:🎾 MatchMind Training', 'X-WR-CALDESC:Dein Trainingsplan aus MatchMind', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H'];
-for (const [date, day] of Object.entries(days)) for (const [code, time, id] of day.s) {
-  const s = S[id], d = date.replace(/-/g, '');
-  if (!s.dur) continue; // z. B. „Kein Tennis heute“ – kein Kalendertermin
-  const desc = [`→ ${s.cue}`, s.focus, '', ...s.blocks.map(([m, t]) => `${m}′  ${t}`), ...(s.why ? ['', 'Warum: ' + s.why] : []), ...(s.apply ? ['Morgen: ' + s.apply] : []), ...((s.links || []).map(([l, u]) => `${l}: ${u}`)), '', ROLE[s.coach] || '', `${APP}/#heute`].join('\n');
-  lines.push('BEGIN:VEVENT', `UID:mm-${date}-${code}@${uidHost}`, `DTSTAMP:${stamp}`,
-    `DTSTART:${d}T${time.replace(':', '')}00`, `DTEND:${d}T${addMin(time, s.dur)}00`,
-    `SUMMARY:${esc(iconFor(s, code) + s.title)}`, `DESCRIPTION:${esc(desc)}`, `URL:${APP}/#heute`, 'END:VEVENT');
-}
-lines.push('END:VCALENDAR');
-writeFileSync(P('public', 'training.ics'), lines.map(fold).join('\r\n') + '\r\n');
-
-// ---------- learnings.json ----------
-const { LEARNINGS } = await import(pathToFileURL(join(profileDir, 'learnings.mjs')).href);
-const items = [];
-for (const [cat, list] of Object.entries(LEARNINGS)) list.forEach((t, i) => {
-  const pinned = t.startsWith('★ ');
-  items.push({ id: `c_${cat}_${i + 1}`, cat, text: t.replace(/^★ /, ''), ...(pinned ? { pinned: true } : {}) });
-});
-writeFileSync(P('public', 'learnings.json'), JSON.stringify({ version: 1, items }));
-
-// ---------- config.js für die App ----------
-writeFileSync(P('public', 'config.js'), `// generiert von tools/build.mjs – nicht bearbeiten\nwindow.MATCHMIND_CONFIG = ${JSON.stringify({ firebase: fb, host: HOST })};\n`);
-
-// ---------- Coach-Helfer + persönlicher Prompt ----------
+L.push('END:VCALENDAR');
+writeFileSync(P('public', 'training.ics'), L.map(fold).join('\r\n') + '\r\n');
+writeFileSync(P('public', 'config.js'), `// generiert von tools/build.mjs\nwindow.MATCHMIND_CONFIG = ${JSON.stringify({ firebase: fb, host: HOST })};\n`);
 mkdirSync(P('public', 'coach'), { recursive: true });
-writeFileSync(P('public', 'coach', 'coach_io.py'), readFileSync(P('tools', 'coach_io.template.py'), 'utf8')
-  .replaceAll('{{API_KEY}}', fb.apiKey).replaceAll('{{PROJECT_ID}}', fb.projectId));
-const code = cfg.coachCode || '<DEIN-40-STELLIGER-CODE>';
-const prompt = readFileSync(P('tools', 'coach-prompt.template.md'), 'utf8')
-  .replaceAll('{{APP}}', APP).replaceAll('{{CODE}}', code)
-  .replaceAll('{{PLAYER}}', `${PLAYER.name}: ${PLAYER.about} Level ${PLAYER.level}, Ziel ${PLAYER.goal}. Schwächen: ${PLAYER.weaknesses.join('; ')}. Stärken: ${PLAYER.strengths.join(', ')}.`)
-  .replaceAll('{{TEAM}}', TEAM.map(t => t.role).join(', '));
-if (!profileDir.includes('examples')) writeFileSync(P('profile', 'coach-prompt.txt'), prompt);
-
-console.log(`✓ ${Object.keys(days).length} Tage, ${Object.values(days).reduce((a, d) => a + d.s.length, 0)} Termine, ${items.length} Learnings · Profil: ${profileDir.includes('examples') ? 'Beispiel' : 'persönlich'} · Host: ${HOST}`);
+writeFileSync(P('public', 'coach', 'coach_io.py'), readFileSync(P('tools', 'coach_io.template.py'), 'utf8').replaceAll('{{API_KEY}}', fb.apiKey).replaceAll('{{PROJECT_ID}}', fb.projectId));
+if (mine) writeFileSync(P('profile', 'coach-prompt.txt'), readFileSync(P('tools', 'coach-prompt.template.md'), 'utf8').replaceAll('{{APP}}', APP).replaceAll('{{CODE}}', cfg.coachCode || '<CODE>')
+  .replaceAll('{{PLAYER}}', `${pr.PLAYER.name}: ${pr.PLAYER.about} Level ${pr.PLAYER.level}, Ziel ${pr.PLAYER.goal}. Schwächen: ${pr.PLAYER.weaknesses.join('; ')}. Stärken: ${pr.PLAYER.strengths.join(', ')}.`));
+console.log(`✓ ${Object.keys(days).length} Tage, ${ev} Termine, ${ex.length} Übungen, ${Object.keys(S).length} Einheiten · ${mine ? 'eigenes Profil' : 'Beispiel'} · ${HOST}`);

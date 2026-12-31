@@ -1,55 +1,13 @@
-const CACHE_NAME = 'matchmind-v16';
-const CORE_ASSETS = [
-  './',
-  './index.html',
-  './config.js',
-  './plan.json',
-  './learnings.json'
-];
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS))
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys => Promise.all(
-      keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
-    ))
-  );
-  self.clients.claim();
-});
-
-self.addEventListener('fetch', event => {
-  if (event.request.url.includes('firestore.googleapis.com') ||
-      event.request.url.includes('identitytoolkit') ||
-      event.request.url.includes('securetoken.googleapis.com')) {
-    return;
-  }
-  // Plan immer frisch vom Netz holen, nur offline aus dem Cache
-  if (event.request.url.includes('/plan.json') || event.request.url.includes('/learnings.json')) {
-    event.respondWith(
-      fetch(event.request).then(res => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then(c => c.put(event.request, clone));
-        return res;
-      }).catch(() => caches.match(event.request))
-    );
-    return;
-  }
-  event.respondWith(
-    caches.match(event.request).then(cached => {
-      const networkFetch = fetch(event.request).then(response => {
-        if (response && response.status === 200 && event.request.method === 'GET') {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-        }
-        return response;
-      }).catch(() => cached);
-      return cached || networkFetch;
-    })
-  );
+const V = 'matchmind-v20', CORE = ['./', 'index.html', 'app.css', 'app.js', 'config.js', 'plan.json'];
+const OPT = ['plan.enc'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' }))).then(() => Promise.all(OPT.map(u => c.add(u).catch(() => { })))))); self.skipWaiting(); });
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V && x !== 'mm-img').map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url); if (e.request.method !== 'GET') return;
+  // Bilder: einmal laden, dann aus dem Speicher (auch offline)
+  if (/^https:\/\/raw\.githubusercontent\.com\/yuhonas\//.test(u.href)) { e.respondWith(caches.open('mm-img').then(c => c.match(u.href).then(h => h || fetch(u.href, { mode: 'cors' }).then(r => { if (r.ok) c.put(u.href, r.clone()); return r; })))); return; }
+  if (u.href.startsWith('https://www.gstatic.com/firebasejs/')) { e.respondWith(caches.match(e.request).then(h => h || fetch(e.request).then(r => { const x = r.clone(); caches.open(V).then(c => c.put(e.request, x)); return r; }))); return; }
+  if (u.origin !== location.origin || u.pathname.startsWith('/__/')) return;
+  // App und Plan: immer frisch, offline aus dem Speicher
+  e.respondWith(fetch(e.request).then(r => { if (r.ok) { const x = r.clone(); caches.open(V).then(c => c.put(e.request, x)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(h => h || (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });

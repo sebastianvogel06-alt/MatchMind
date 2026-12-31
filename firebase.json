@@ -21,7 +21,7 @@
         ]
       },
       {
-        "source": "/plan.json",
+        "source": "/@(index.html|app.js|app.css|config.js|plan.json|plan.enc|sw.js)",
         "headers": [
           {
             "key": "Cache-Control",

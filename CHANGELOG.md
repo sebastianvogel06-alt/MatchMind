@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0
+- Neue Oberfläche: Heute, Plan, Spielbuch, Fortschritt. Hell und dunkel.
+- Einheiten und Übungen frei verschieben, tauschen, ergänzen
+- Übungsdatenbank mit Bildern und Platzskizzen, geführte Timer
+- Tagebuch pro Einheit, Bestwerte, UTR-Verlauf, Jahresrückblick
+- Spielpläne A, B, C und Spielplan pro Gegner, Merksätze zum Wiederholen
+- Plan wird mit Coach-Code verschlüsselt ausgeliefert
+- **Wichtig:** Neue Firestore-Regeln, bitte mit deployen
+
 ## 1.0.0 – Open Source
 - Öffentliches Repo: App + Generator getrennt vom privaten Profil (`profile/`, `config.json` in `.gitignore`)
 - `tools/build.mjs` erzeugt Plan, Kalender-Abo, Learnings, App-Konfiguration und Coach-Helfer

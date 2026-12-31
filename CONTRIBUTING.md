@@ -3,7 +3,7 @@
 Danke, dass du MatchMind besser machen willst!
 
 ## Grundsätze
-- **Einfach bleiben:** eine `index.html`, kein Framework, kein Bundler.
+- **Einfach bleiben:** kein Framework, kein Bundler.
 - **Daten sind privat:** niemals echte Trainingsdaten, Profile, `config.json` oder Coach-Codes committen. `profile/` ist absichtlich in `.gitignore`.
 - **Kompatibel bleiben:** neue Firestore-Felder immer optional, mit Default oder Migration. Mehrere Felder immer in **einem** `set(..., {merge:true})` schreiben.
 - **UI-Sprache:** Deutsch, kurz, du-Form.
@@ -14,8 +14,8 @@ cp config.example.json config.json   # eigenes Firebase-Testprojekt eintragen
 node tools/build.mjs                  # nutzt examples/profile, solange kein profile/ existiert
 npx serve public                      # oder: firebase emulators:start / firebase serve
 ```
-Nach JS-Änderungen Syntax prüfen, z. B. den `<script>`-Block extrahieren und `node --check` ausführen.
-Bei Änderungen an `public/` die Version `CACHE_NAME` in `public/sw.js` hochzählen.
+Nach JS-Änderungen Syntax prüfen: `node --check public/app.js`.
+Bei Änderungen an `public/` die Version `V` in `public/sw.js` hochzählen.
 
 ## Pull Requests
 1. Issue anlegen oder kommentieren, worum es geht.

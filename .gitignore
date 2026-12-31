@@ -16,3 +16,4 @@ public/coach/coach_io.py
 .firebase/
 node_modules/
 *.log
+/public/plan.enc

@@ -1,0 +1,20 @@
+// Beispiel-Einheiten. x = Übungen aus data/exercises.mjs: 'id' oder ['id', 'Umfang', 'Hinweis']
+export const SESSIONS = {
+  gym_upper: { k: 'gym', n: 'Oberkörper', cue: 'Schnell nach oben, langsam ab.', d: 55, x: ['mb_slam', 'db_bench', 'pullup', 'row', 'ext_rot', 'face_pull'] },
+  gym_legs: { k: 'gym', n: 'Beine', cue: 'Erst Kraft, dann Sprung.', d: 55, x: ['box_jump', 'bulgarian', 'nordic', 'lat_bound', 'calf'] },
+  gym_core_s: { k: 'gym', n: 'Core', cue: 'Sauber vor schwer.', d: 25, x: ['mb_rot', 'side_plank', 'dead_bug', 'pallof'] },
+  cardio_int: { k: 'cardio', n: 'Intervalle', cue: 'Gleichmäßig bleiben.', d: 40, x: ['rope', 'bike_int'] },
+  cardio_long: { k: 'cardio', n: 'Lange Radeinheit', cue: 'Locker.', d: 60, x: ['bike_long'] },
+  serve: { k: 'tennis', n: 'Aufschlag', cue: 'Ein Detail pro Einheit.', d: 60, x: ['sv_toss', 'sv_targets', 'sv_kick', 'sv_ladder'] },
+  ground: { k: 'tennis', n: 'Grundschläge', cue: 'Cross und tief.', d: 75, x: ['bh_trust', 'fh_spacing', 'ccl', 'short_ball'] },
+  returns: { k: 'tennis', n: 'Return', cue: 'Schritt rein.', d: 50, x: ['split_react', 'ret_2nd', 'ret_block'] },
+  team_light: { k: 'tennis', n: 'Training, leicht', cue: 'Kurz und scharf.', d: 60, x: ['depth_volume'] },
+  matchplay: { k: 'tennis', n: 'Matchplay', cue: 'Mit Plan spielen.', d: 90, x: ['sets', 'tiebreaks'] },
+  prematch: { k: 'tennis', n: 'Aktivierung vor dem Match', cue: 'Frisch bleiben.', d: 40, x: ['sprints', 'sv_targets', 'ret_2nd'] },
+  mob_am: { k: 'mobility', n: 'Mobility am Morgen', cue: 'Wach werden.', d: 10, x: ['m_cat', 'm_cobra', 'm_lunge_rot', 'm_hipflex', 'm_garland'] },
+  mob_low: { k: 'mobility', n: 'Dehnen: Beine', cue: 'Ausatmen und sinken.', d: 15, x: ['m_hipflex', 'm_pigeon', 'm_ham_ext', 'm_s9090', 'm_mid_split'] },
+  mob_up: { k: 'mobility', n: 'Dehnen: Oberkörper', cue: 'Arm locker.', d: 12, x: ['m_twist_back', 'm_chest', 'm_cross_sh', 'm_forearm_s', 'm_shoulder_s'] },
+  recovery: { k: 'mobility', n: 'Erholung', cue: 'Bewegen, nicht belasten.', d: 30, x: ['m_foam', 'm_hipflex', 'm_pigeon', 'm_twist_back'] },
+  rest: { k: 'rest', n: 'Frei', cue: 'Erholen gehört dazu.', d: 0, x: [] }, travel: { k: 'rest', n: 'Reisetag', cue: 'Trinken und aufstehen.', d: 0, x: [] },
+  physio: { k: 'other', n: 'Physio', cue: '', d: 45, x: [] }, other: { k: 'other', n: 'Eigene Einheit', cue: '', d: 60, x: [] },
+};
