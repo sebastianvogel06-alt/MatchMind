@@ -30,26 +30,26 @@ const isMatch = d => !!matches[d], legs = /^gym_legs/;
 const days = {}; let lesson = 0, st = 0;
 for (const ph of pr.PHASES) for (let d = ph.from; d <= ph.to; d = add(d, 1)) {
   let main = (pr.DAYS?.[d] || pr.WEEK[ph.id]?.[wd(d)] || []).map(x => [...x]);
-  let mental = null;
+  let mental = null; const we = wd(d) % 6 === 0, pm = pr.PREMATCH || {};
   if (isMatch(d)) { main = [[matches[d].time || '12:00', 'match']]; mental = 'me_post'; }
   else if (isMatch(add(d, 1))) {
-    main = pr.TRAVEL?.[d] ? [['10:00', 'travel']] : wd(d) === 0 ? [['12:00', 'prematch']] : [['12:00', 'prematch'], ['16:00', 'team_light']]; mental = 'me_pre';
-  } else if (isMatch(add(d, -1))) main = wd(d) === 0 ? [['11:00', 'recovery']] : [['10:00', 'recovery'], ['16:00', 'team_light']];
-  else if (isMatch(add(d, 2))) main = main.map(x => legs.test(x[1]) ? [x[0], 'gym_core_s'] : x).filter(x => !/^cardio_(int|long)/.test(x[1])); // 48 h vor dem Match keine Beine, keine Intervalle
+    main = pr.TRAVEL?.[d] ? [['10:00', 'travel']] : we ? [['12:00', 'prematch']] : [[pm.weekday || '12:00', 'prematch'], [pm.team || '16:00', 'team_light']]; mental = 'me_pre';
+  } else if (isMatch(add(d, -1))) main = we ? [['11:00', 'recovery']] : [[pm.recovery || '10:00', 'recovery'], [pm.team || '16:00', 'team_light']];
+  else if (isMatch(add(d, 2))) main = main.map(x => legs.test(x[1]) ? [x[0], 'gym_core_s', x[2] && { ...x[2], n: x[2].n?.replace(/:.*/, ': Core') }] : x).filter(x => !/^cardio_(int|long)/.test(x[1])); // 48 h vor dem Match keine Beine, keine Intervalle
   const m = pr.DAILY, items = [];
   items.push([pr.MORNING_FROM?.[ph.id] || m.morning[0], m.morning[1]], ...main);
   if (!main.some(x => /^mob_|recovery/.test(x[1]))) items.push([m.stretch[0], m.stretch[1][st++ % m.stretch[1].length]]);
   if (!mental) mental = wd(d) === 0 ? 'me_review' : MENTAL[lesson++ % MENTAL.length].id;
   items.push([m.mental, mental]);
   const seen = {};
-  days[d] = items.map(([t, s]) => { if (s !== 'match' && !S[s]) throw new Error('Unbekannte Einheit ' + s); seen[s] = (seen[s] || 0) + 1; return { i: `${d}_${s}${seen[s] > 1 ? seen[s] : ''}`, t, s }; }).sort((a, b) => a.t.localeCompare(b.t));
+  days[d] = items.map(([t, s, o]) => { if (s !== 'match' && !S[s]) throw new Error('Unbekannte Einheit ' + s); seen[s] = (seen[s] || 0) + 1; return { i: `${d}_${s}${seen[s] > 1 ? seen[s] : ''}`, t, s, ...(o || {}) }; }).sort((a, b) => a.t.localeCompare(b.t));
 }
 const mob = existsSync(join(DIR, 'img'));
 const photos = mob ? Object.fromEntries(readdirSync(join(DIR, 'img')).filter(f => f.endsWith('.webp')).map(f => [f.slice(0, -5), 'data:image/webp;base64,' + readFileSync(join(DIR, 'img', f)).toString('base64')])) : {};
 const ex = EXERCISES.map(e => { const { mob: b, ...r } = e; return b && mob ? { ...r, mob: b } : r; });
 const learn = Object.entries(LEARNINGS).flatMap(([cat, l]) => l.map(text => ({ cat, text })));
 const out = { v: 10, built: new Date().toISOString(), player: pr.PLAYER, goal: pr.GOAL, phases: pr.PHASES, days, matches, sessions: S, exercises: ex, groups: GROUPS, areas: AREAS,
-  gameplans: pr.GAMEPLANS, rules: pr.RULES, analyses: pr.ANALYSES || [], seedlogs: pr.SEEDLOGS || [], seedpr: pr.SEEDPR || [], learn, legacy, photos };
+  late: pr.LATE || null, gameplans: pr.GAMEPLANS, rules: pr.RULES, analyses: pr.ANALYSES || [], seedlogs: pr.SEEDLOGS || [], seedpr: pr.SEEDPR || [], learn, legacy, photos };
 // Mit eigenem Coach-Code wird der Plan verschlüsselt ausgeliefert (AES-256-GCM). Lesen kann ihn nur, wer angemeldet ist und den Code hat.
 const code = /^[a-f0-9]{40}$/.test(cfg.coachCode || '') ? cfg.coachCode : null;
 rmSync(P('public', 'plan.enc'), { force: true });
@@ -67,7 +67,7 @@ const end = (t, m) => { const [h, mm] = t.split(':').map(Number), x = Math.min(h
 const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MatchMind//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:MatchMind', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
 let ev = 0;
 for (const [d, list] of Object.entries(days)) for (const it of list) {
-  const m = it.s === 'match' ? matches[d] : null, s = m ? { n: `Match gegen ${m.opp}${m.conf ? ' (HCAC)' : ''}`, cue: m.loc + (m.time ? '' : ' · Uhrzeit offen'), d: 180 } : S[it.s];
+  const m = it.s === 'match' ? matches[d] : null, s = m ? { n: `Match gegen ${m.opp}${m.conf ? ' (HCAC)' : ''}`, cue: m.loc + (m.time ? '' : ' · Uhrzeit offen'), d: 180 } : { ...S[it.s], ...(it.n ? { n: it.n } : {}), ...(it.d ? { d: it.d } : {}) };
   if (!s.d) continue; ev++;
   const body = [s.cue, '', ...(s.x || []).map(x => { const [id, sc] = Array.isArray(x) ? x : [x]; const e = exName[id]; return `${e.name}: ${sc || e.scheme}`; }), ...(s.s || []).map(x => `${x[0]} min ${x[1]}`), '', APP].join('\n');
   L.push('BEGIN:VEVENT', `UID:${it.i}@${fb.projectId}`, `DTSTAMP:${stamp}`, `DTSTART:${d.replace(/-/g, '')}T${it.t.replace(':', '')}00`, `DTEND:${d.replace(/-/g, '')}T${end(it.t, s.d)}00`, `SUMMARY:${esc(s.n)}`, `DESCRIPTION:${esc(body)}`, 'END:VEVENT');
@@ -78,5 +78,5 @@ writeFileSync(P('public', 'config.js'), `// generiert von tools/build.mjs\nwindo
 mkdirSync(P('public', 'coach'), { recursive: true });
 writeFileSync(P('public', 'coach', 'coach_io.py'), readFileSync(P('tools', 'coach_io.template.py'), 'utf8').replaceAll('{{API_KEY}}', fb.apiKey).replaceAll('{{PROJECT_ID}}', fb.projectId));
 if (mine) writeFileSync(P('profile', 'coach-prompt.txt'), readFileSync(P('tools', 'coach-prompt.template.md'), 'utf8').replaceAll('{{APP}}', APP).replaceAll('{{CODE}}', cfg.coachCode || '<CODE>')
-  .replaceAll('{{PLAYER}}', `${pr.PLAYER.name}: ${pr.PLAYER.about} Level ${pr.PLAYER.level}, Ziel ${pr.PLAYER.goal}. Schwächen: ${pr.PLAYER.weaknesses.join('; ')}. Stärken: ${pr.PLAYER.strengths.join(', ')}.`));
+  .replaceAll('{{PLAYER}}', `${pr.PLAYER.name}: ${pr.PLAYER.about} Level ${pr.PLAYER.level}, Ziel ${pr.PLAYER.goal}. Schwächen: ${pr.PLAYER.weaknesses.join('; ')}. Stärken: ${pr.PLAYER.strengths.join(', ')}.${pr.PLAYER.week ? ` Woche: ${pr.PLAYER.week}` : ''}`));
 console.log(`✓ ${Object.keys(days).length} Tage, ${ev} Termine, ${ex.length} Übungen, ${Object.keys(S).length} Einheiten · ${mine ? 'eigenes Profil' : 'Beispiel'} · ${HOST}`);

@@ -262,8 +262,10 @@ function shItem(d, i) {
     <div class="stack">${it.s === 'mob_am' && coachToday() ? `<div class="card pad"><p class="small">Dein Coach-Team</p>${coachToday().focus ? `<h3>${esc(coachToday().focus)}</h3>` : ''}<p style="white-space:pre-wrap">${esc(coachToday().message)}</p></div>` : ''}${s.w ? `<div class="card pad sub">${esc(s.w)}</div>` : ''}
     ${timed ? `<button class="btn" onclick="play(${q})">Starten</button>` : ''}
     ${s.k === 'match' ? `<button class="btn soft" onclick="openS(()=>shScout('${it.md || d}'))">Spielplan gegen ${esc(s.opp || 'den Gegner')}</button>` : ''}
+    ${PLAN.late && /^team/.test(it.s) ? `<button class="btn soft" onclick="setLate(${q},${it.t !== PLAN.late.late})">${it.t === PLAN.late.late ? `Doch um ${PLAN.late.early} Uhr` : `Heute erst um ${PLAN.late.late} Uhr`}</button>` : ''}
     ${rows || steps ? `<div class="card">${rows}${steps}</div>` : ''}
     ${editing ? `<div class="btns"><button class="btn soft" onclick="openS(()=>shPick(${q},-1))">Übung dazu</button><button class="btn soft" onclick="keepTpl(${q})">Immer so</button></div>` : ''}
+    ${s.mine?.length ? `<div class="card pad"><p class="small">Deine Sätze dazu</p>${s.mine.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
     ${s.apply ? `<div class="card pad"><p class="small">Morgen auf dem Platz</p><p>${esc(s.apply)}</p></div>` : ''}
     <h2>${s.k === 'match' ? 'Mein Match' : 'Tagebuch'}</h2>
     ${s.k === 'match' ? matchFields(i, d, l, s) : ''}${logFields(i, d, l)}${s.k === 'mental' || s.k === 'mobility' ? '' : rpeBar(i, d, l)}
@@ -271,6 +273,13 @@ function shItem(d, i) {
     <div class="card" style="margin-top:26px"><button class="row chev" style="--inset:16px" onclick="openS(()=>shMove(${q}))"><span class="g">Verschieben</span></button><button class="row chev" style="--inset:16px" onclick="openS(()=>shAdd('${d}','${i}'))"><span class="g">Durch andere Einheit ersetzen</span></button><button class="row" style="--inset:16px;color:var(--red)" onclick="dropItem(${q})"><span class="g">Aus dem Tag entfernen</span></button></div></div>` };
 }
 function patchItem(d, i, fn) { const l = items(d), it = l.find(x => x.i === i); if (!it) return; fn(it, info(it, d)); setItems(d, l); }
+// Spätes Teamtraining: Dehnen und Mental davor, beim Zurückstellen wieder auf die Planzeiten
+function setLate(d, i, on) {
+  const L = PLAN.late, l = items(d), base = PLAN.days[d] || [], it = l.find(x => x.i === i); if (!it) return;
+  it.t = on ? L.late : L.early; const b = base.find(x => x.i === i); if (on) it.d = 120; else if (b?.d) it.d = b.d; else delete it.d;
+  l.forEach(x => { if (LOGS[x.i]?.done) return; const k = info(x, d).k, t = k === 'mental' ? L.mental : k === 'mobility' && x.s !== 'mob_am' && x.t >= '19:00' ? L.stretch : null; if (t) x.t = on ? t : base.find(y => y.i === x.i)?.t || x.t; });
+  setItems(d, l); drawSheets(); toast(on ? 'Dehnen und Mental liegen jetzt davor' : 'Zurück auf die normale Zeit');
+}
 const slim = x => x.map(o => ({ e: o.e, ...(o.t ? { t: o.t } : {}), ...(o.h ? { h: o.h } : {}) }));
 const setX = (d, i, fn) => { patchItem(d, i, (it, s) => { const x = slim(s.x); fn(x); it.x = x; }); drawSheets(); };
 const moveEx = (d, i, n) => setX(d, i, x => x.splice(n - 1, 0, x.splice(n, 1)[0])), dropEx = (d, i, n) => setX(d, i, x => x.splice(n, 1));
@@ -509,7 +518,7 @@ const onOut = o => { if (o && ok()) try { applyCoach(JSON.parse(o)); } catch (e)
 const coachPull = () => { if (raw.coachToken && ok()) cref().get({ source: 'server' }).then(s => onOut(s.data()?.out)).catch(() => { }); };
 function coachPush(now) { if (!raw.coachToken || !ok()) return; clearTimeout(pushT); pushT = setTimeout(() => cref()?.set({ snap: JSON.stringify(snap()), updatedAt: new Date().toISOString() }, { merge: true }).catch(e => console.warn('Coach', e)), now ? 600 : 8000); }
 function snap() {
-  const T = today(), days = {}, from = addD(T, -21); for (let n = -7; n <= 10; n++) { const d = addD(T, n); days[d] = items(d).map(it => { const s = info(it, d); return { i: it.i, t: it.t, s: it.s, title: s.n, k: s.k, dur: s.d, done: !!LOGS[it.i]?.done, ...(it.x || tplX(it.s) ? { x: s.x.map(x => x.e) } : {}) }; }); }
+  const T = today(), days = {}, from = addD(T, -21); for (let n = -7; n <= 10; n++) { const d = addD(T, n); days[d] = items(d).map(it => { const s = info(it, d); return { i: it.i, t: it.t, s: it.s, title: s.n, k: s.k, dur: s.d, ...(it.n ? { n: it.n } : {}), done: !!LOGS[it.i]?.done, ...(it.x || tplX(it.s) ? { x: s.x.map(x => x.e) } : {}) }; }); }
   const well = {}; for (let n = -14; n <= 0; n++) { const d = addD(T, n), w = months[d.slice(0, 7)]?.well?.[d]; if (w) well[d] = w; }
   const catalog = { sessions: Object.fromEntries(Object.entries(PLAN.sessions).map(([id, s]) => [id, `${s.n} (${KIND[s.k]}, ${s.d} min)`])), exercises: Object.fromEntries(Object.values(EX).map(e => [e.id, e.name])) };
   return { v: 2, catalog, player: PLAN.player, goal: PLAN.goal, generated: new Date().toISOString(), today: T, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, phase: phaseOf(T) || null, days, logs: allLogs().filter(l => l.date >= from), wellness: well, matches: Object.values(PLAN.matches).filter(m => m.date >= T).slice(0, 5), gameplans: { A: gp('A'), B: gp('B'), C: gp('C') }, scout: raw.scout || {}, utr: utrs(), year: stats(YEAR() + '-01-01', T),
