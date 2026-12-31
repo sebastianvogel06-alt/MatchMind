@@ -1,7 +1,7 @@
 /* Fokus-Übungen: kurz, interaktiv, mit einem Messwert. */
 'use strict';
 const TOOLS = {
-  punkt: ['Zwischen den Punkten', '8 Punkte, 20 Sekunden Routine', '%', 'high', 'Wie oft warst du beim Ritual wirklich da?'],
+  punkt: ['16-Sekunden-Reset', '8 Punkte, nach jedem zurück auf null', '%', 'high', 'Wie oft warst du beim Ritual wirklich da?'],
   reakt: ['Reaktion', '14 Bälle, bei Rot nicht tippen', 'ms', 'low', 'Durchschnitt deiner richtigen Treffer.'],
   zaehlen: ['Atem zählen', '3 Minuten, Abschweifen antippen', 'mal weg', 'low', 'Merken und zurückkommen ist die Übung.'],
   atem: ['Runterkommen', '3 Minuten, 4 ein und 6 aus', '', '', 'Vor dem Match, beim Seitenwechsel, abends im Bett.'],
@@ -13,8 +13,8 @@ function vKopf() {
   const foc = allLogs().filter(l => l.foc).slice(0, 12), avg = foc.length ? foc.reduce((s, l) => s + +l.foc, 0) / foc.length : null, d = today(), m = items(d).find(x => info(x, d).k === 'mental');
   return `<div class="stack">${m ? `<button class="card row chev" onclick="openItem('${d}','${m.i}')">${icon('mental')}<span class="g"><span class="t" style="display:block">${esc(info(m, d).n)}</span><span class="s">Deine Lektion heute Abend, ${m.t}</span></span></button>` : ''}
     <div class="card">${Object.entries(TOOLS).map(([k, t]) => `<button class="row chev" style="--inset:16px" onclick="tool('${k}')"><span class="g"><span class="t" style="display:block">${t[0]}</span><span class="s">${esc(mindTxt(k))}</span></span></button>`).join('')}</div>
-    ${avg ? `<p class="sub" style="padding:0 4px">Dein Fokus in den letzten ${foc.length} Einheiten: ${val(avg)} von 5.</p>` : '<p class="sub" style="padding:0 4px">Nach jedem Tennis bewertest du deinen Fokus. Hier siehst du dann, ob er steigt.</p>'}</div>
-    <h2>So trainierst du den Kopf</h2><div class="card"><ul class="rules"><li><b>Vorher</b><br>Ein Ziel für die Einheit eintragen. Nur eins.</li><li><b>Auf dem Platz</b><br>Routine nach jedem Punkt, auch im Training.</li><li><b>Danach</b><br>Fokus bewerten, ein Satz dazu.</li><li><b>Abends</b><br>20 Minuten Lektion, danach eine Übung von oben.</li></ul></div>`;
+    ${avg ? `<p class="sub" style="padding:0 4px">Dein Fokus in den letzten ${foc.length} Einheiten: ${val(avg)} von 5.</p>` : '<p class="sub" style="padding:0 4px">Nach jeder Einheit bewertest du deinen Fokus. Hier siehst du dann, ob er steigt.</p>'}</div>
+    <h2>So trainierst du den Kopf</h2><div class="card"><ul class="rules"><li><b>Vorher</b><br>Ein Ziel für die Einheit eintragen. Nur eins.</li><li><b>Auf dem Platz</b><br>16-Sekunden-Reset nach jedem Punkt, auch im Training.</li><li><b>Danach</b><br>Fokus bewerten, ein Satz dazu.</li><li><b>Abends</b><br>20 Minuten Lektion, danach eine Übung von oben.</li></ul></div>`;
 }
 let fk = null;
 const fkBox = (h, top = '') => { const p = $('player'); p.hidden = false; p.className = 'fk'; p.innerHTML = `<div class="fkt"><button class="link" onclick="fkEnd()">Beenden</button><span class="num">${top}</span></div>${h}`; };
@@ -31,7 +31,7 @@ function fkBreath() {
 // ---- Zwischen den Punkten: 4 Phasen, echter Spielstand, ehrliche Antwort
 const SC = ['30:40, zweiter Aufschlag', '40:30, dein Aufschlag', '5:5, Einstand', '0:30 gleich zu Beginn', '4:5, 30:30', 'Tiebreak, 5:6', 'Breakball für dich', '5:3, du servierst zum Satz', 'Tiebreak, 3:3', '15:40, zweiter Aufschlag'];
 const LP = ['Doppelfehler.', 'Leichte Vorhand ins Netz.', 'Netzroller gegen dich.', 'Dein Ass.', 'Langer Ballwechsel, verloren.', 'Langer Ballwechsel, gewonnen.', 'Er schreit seinen Punkt raus.', 'Der Ball war knapp aus.', 'Starker Return von ihm.', 'Dein Passierball sitzt.'];
-const PH = [['Reagieren', 3, 'Umdrehen. Schultern hoch, Schläger in die linke Hand.'], ['Erholen', 7, 'Zwei lange Ausatmer. Blick auf die Saiten.'], ['Planen', 5, 'Sag laut: wohin, und was kommt danach.'], ['Ritual', 5, 'Prellen. Nur noch Ball und Ziel.']];
+const PH = [['Abhaken', 3, 'Umdrehen. Schultern hoch, Schläger in die linke Hand.'], ['Null', 6, 'Blick auf die Saiten, zwei lange Ausatmer. Der Punkt ist weg.'], ['Planen', 3, 'Wohin, und was kommt danach.'], ['Ritual', 4, 'Prellen. Nur noch Ball und Ziel.']];
 function fkPoint() { fk.p = 0; fk.y = 0; fk.sc = [...SC].sort(() => Math.random() - .5); fk.lp = [...LP].sort(() => Math.random() - .5); fkPt(); }
 function fkPt() {
   if (fk.p >= 8) return fkDone('punkt', Math.round(fk.y / 8 * 100), `${fk.y} von 8`); let k = 0, l = PH[0][1];

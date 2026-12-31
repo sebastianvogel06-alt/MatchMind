@@ -11,6 +11,8 @@ export const BASE = [
   ['row', 'Einarmiges Rudern, 8 Wdh.', 'lb', 'high', 'Sollte mindestens so stark sein wie Drücken.', 'Knie auf der Bank.'],
   ['pull', 'Klimmzüge am Stück', '', 'high', 'Bremst den Aufschlagarm.', 'Aus dem Hang, Kinn über die Stange.'],
   ['broad', 'Weitsprung aus dem Stand', 'cm', 'high', 'Explosivkraft nach vorne.', 'Bester von drei, Ferse messen.'],
+  ['s10', 'Sprint 10 m', 's', 'low', 'Erster Schritt zum Ball.', 'Mit Video stoppen, bester von drei.'],
+  ['spider', 'Spider Run', 's', 'low', 'Bremsen und Richtung wechseln. Der Tennis-Test schlechthin.', 'Fünf Bälle einsammeln, bester von zwei.'],
   ['run5', '5 km Lauf', 'min', 'low', 'Grundlage für lange Matches.', 'Flache Strecke.'],
   ['bike', '45 min Rad, Schnitt', 'km/h', 'high', 'Ausdauer ohne Belastung der Gelenke.', 'Immer dasselbe Rad.'],
   ['spagat', 'Seitspagat, Abstand zum Boden', 'cm', 'low', 'Reichweite in der Verteidigung.', 'Nach dem Aufwärmen.'],

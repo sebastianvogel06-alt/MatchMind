@@ -18,7 +18,7 @@
 - **Trainerteam (optional):** Gespräch mit Claude in der App, mit deinen Daten als Grundlage. Änderungen am Plan nur nach deiner Zustimmung. Braucht einen eigenen [Claude-API-Schlüssel](https://platform.claude.com/settings/keys), der nur auf dem Gerät gespeichert wird und einzeln abgerechnet wird.
 - **Videoanalyse (optional):** Treffpunkt einstellen, 12 Einzelbilder gehen an Claude, das Ergebnis bleibt in der App
 - **Apple Health (optional):** Schlaf, HRV und Ruhepuls über einen iPhone-Kurzbefehl. Die Anleitung steht in der App.
-- **Fokus-Übungen:** Routine zwischen den Punkten, Reaktion, Atem
+- **Fokus-Übungen:** 16-Sekunden-Reset zwischen den Punkten, Reaktion, Atem
 - **Apple Kalender** als Abo, **Apple Notizen** per Kurzbefehl
 - **Täglicher Coach-Check:** Claude wertet morgens aus und passt die nächsten Tage an
 

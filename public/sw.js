@@ -1,4 +1,4 @@
-const V = 'matchmind-v23', CORE = ['./', 'index.html', 'app.css', 'app.js', 'health.js', 'fokus.js', 'coach.js', 'config.js', 'plan.json'];
+const V = 'matchmind-v24', CORE = ['./', 'index.html', 'app.css', 'app.js', 'health.js', 'fokus.js', 'coach.js', 'config.js', 'plan.json'];
 const OPT = ['plan.enc'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' }))).then(() => Promise.all(OPT.map(u => c.add(u).catch(() => { })))))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V && x !== 'mm-img').map(x => caches.delete(x)))).then(() => self.clients.claim())));

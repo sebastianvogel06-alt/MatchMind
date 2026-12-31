@@ -39,7 +39,7 @@ function oldLogs() {
   return out;
 }
 function index() { LOGS = oldLogs(); for (const ym in months) for (const [id, l] of Object.entries(months[ym].logs || {})) if (l?.off) delete LOGS[id]; else if (l) LOGS[id] = { ...l, id, ym }; }
-const allLogs = () => Object.values(LOGS).filter(l => l.done || l.did || l.good || l.bad || l.next).sort((a, b) => b.date.localeCompare(a.date) || (b.t || '').localeCompare(a.t || ''));
+const allLogs = () => Object.values(LOGS).filter(l => l.done || l.did || l.good || l.bad || l.next || l.aim || l.foc).sort((a, b) => b.date.localeCompare(a.date) || (b.t || '').localeCompare(a.t || ''));
 
 // ---------- Tagesplan ----------
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -274,7 +274,7 @@ function shItem(d, i) {
     <h1>${esc(s.n)}</h1><p class="sub" style="margin:0 4px 14px"><span class="num">${short(d)} ${it.t}${s.d ? `, ${s.d} min` : ''}</span>${s.cue ? `<br>${esc(s.cue)}` : ''}</p>
     <div class="stack">${it.s === 'mob_am' && coachToday() ? `<div class="card pad"><p class="small">Dein Coach-Team</p>${coachToday().focus ? `<h3>${esc(coachToday().focus)}</h3>` : ''}<p style="white-space:pre-wrap">${esc(coachToday().message)}</p></div>` : ''}${s.w ? `<div class="card pad sub">${esc(s.w)}</div>` : ''}
     ${timed ? `<button class="btn" onclick="play(${q})">Starten</button>` : ''}${s.tool ? `<button class="btn soft" onclick="tool('${s.tool}')">Dazu üben: ${TOOLS[s.tool][0]}</button>` : ''}
-    ${/tennis|match/.test(s.k) ? `<div><label for="f_aim">Mein eines Ziel</label><textarea id="f_aim" rows="1" placeholder="${esc(s.cue || 'Eine Sache, nicht fünf')}" oninput="field(${q},'aim',this)">${esc(l.aim)}</textarea></div>` : ''}
+    ${/tennis|match|gym|cardio/.test(s.k) ? `<div><label for="f_aim">Mein eines Ziel</label><textarea id="f_aim" rows="1" placeholder="${esc(s.cue || 'Eine Sache, nicht fünf')}" oninput="field('${i}','${d}','aim',this)">${esc(l.aim)}</textarea></div>` : ''}
     ${/^serve/.test(it.s) ? '<button class="btn soft" onclick="openS(shFilm)">Aufschlag filmen und analysieren</button>' : ''}
     ${s.k === 'match' ? `<button class="btn soft" onclick="openS(()=>shScout('${it.md || d}'))">Spielplan gegen ${esc(s.opp || 'den Gegner')}</button>` : ''}
     ${PLAN.late && /^team/.test(it.s) ? `<button class="btn soft" onclick="setLate(${q},${it.t !== PLAN.late.late})">${it.t === PLAN.late.late ? `Doch um ${PLAN.late.early} Uhr` : `Heute erst um ${PLAN.late.late} Uhr`}</button>` : ''}
@@ -283,7 +283,7 @@ function shItem(d, i) {
     ${s.mine?.length ? `<div class="card pad"><p class="small">Deine Sätze dazu</p>${s.mine.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
     ${s.apply ? `<div class="card pad"><p class="small">Morgen auf dem Platz</p><p>${esc(s.apply)}</p></div>` : ''}
     <h2>${s.k === 'match' ? 'Mein Match' : 'Tagebuch'}</h2>
-    ${s.k === 'match' ? matchFields(i, d, l, s) : ''}${logFields(i, d, l)}${s.k === 'mental' || s.k === 'mobility' ? '' : rpeBar(i, d, l)}${/tennis|match/.test(s.k) ? `<div><label>Fokus. 1 abgelenkt, 5 ganz da</label><div class="rpe" style="grid-template-columns:repeat(5,1fr)">${[1, 2, 3, 4, 5].map(v => `<button class="${+l.foc === v ? 'on' : ''}" aria-label="Fokus ${v} von 5" onclick="saveLog(${q},{foc:${v}});drawSheets()">${v}</button>`).join('')}</div></div>` : ''}
+    ${s.k === 'match' ? matchFields(i, d, l, s) : ''}${logFields(i, d, l)}${s.k === 'mental' || s.k === 'mobility' ? '' : rpeBar(i, d, l)}${/tennis|match|gym|cardio/.test(s.k) ? `<div><label>Fokus. 1 abgelenkt, 5 ganz da</label><div class="rpe" style="grid-template-columns:repeat(5,1fr)">${[1, 2, 3, 4, 5].map(v => `<button class="${+l.foc === v ? 'on' : ''}" aria-label="Fokus ${v} von 5" onclick="saveLog('${i}','${d}',{foc:${v}});drawSheets()">${v}</button>`).join('')}</div></div>` : ''}
     <button class="btn ${l.done ? 'soft' : ''}" onclick="saveLog('${i}','${d}',{done:${!l.done}});${l.done ? 'drawSheets()' : 'closeS()'}">${l.done ? 'Doch nicht erledigt' : 'Erledigt'}</button>
     <div class="card" style="margin-top:26px"><button class="row chev" style="--inset:16px" onclick="openS(()=>shMove(${q}))"><span class="g">Verschieben</span></button><button class="row chev" style="--inset:16px" onclick="openS(()=>shAdd('${d}','${i}'))"><span class="g">Durch andere Einheit ersetzen</span></button><button class="row" style="--inset:16px;color:var(--red)" onclick="dropItem(${q})"><span class="g">Aus dem Tag entfernen</span></button></div></div>` };
 }
@@ -489,17 +489,17 @@ function shYear() {
   return { title: `Rückblick ${y}`, html: `<div class="stack"><div class="stat"><div><b>${tot.n}</b><span class="small">Einheiten</span></div><div><b>${val(tot.tennis, 0)}</b><span class="small">Std. Tennis</span></div><div><b>${tot.w}:${tot.l}</b><span class="small">Matches</span></div><div><b>${tot.gym}</b><span class="small">Gym</span></div><div><b>${tot.mental}</b><span class="small">Mental</span></div><div><b>${val(tot.h, 0)}</b><span class="small">Std. gesamt</span></div></div>
     <div class="card">${MO.map((n, i) => { const ym = `${y}-${pad(i + 1)}`, s = stats(ym + '-01', ym + '-31'); return `<button class="row chev" style="--inset:16px;min-height:52px" onclick="openS(()=>shMonth('${ym}'))"><span class="g">${n}</span><span class="s num">${s.n ? `${units(s.n)}${s.w + s.l ? `, ${s.w}:${s.l}` : ''}` : ''}</span></button>`; }).join('')}</div></div>` };
 }
-const logRow = l => `<button class="row chev" style="align-items:flex-start" onclick="openS(()=>shLog('${l.id}'))">${icon(l.k)}<span class="g"><span class="t" style="display:block">${esc(l.title || 'Einheit')}${l.m?.score && !(l.title || '').includes(l.m.score) ? ` ${esc(l.m.score)}` : ''}</span><span class="s num" style="display:block">${short(l.date)}${l.rpe ? `, ${l.rpe} von 10` : ''}</span>${l.good ? `<span class="s" style="display:block">Gut: ${esc(l.good)}</span>` : ''}${l.bad ? `<span class="s" style="display:block">Nicht gut: ${esc(l.bad)}</span>` : ''}</span></button>`;
+const logRow = l => `<button class="row chev" style="align-items:flex-start" onclick="openS(()=>shLog('${l.id}'))">${icon(l.k)}<span class="g"><span class="t" style="display:block">${esc(l.title || 'Einheit')}${l.m?.score && !(l.title || '').includes(l.m.score) ? ` ${esc(l.m.score)}` : ''}</span><span class="s num" style="display:block">${short(l.date)}${l.rpe ? `, ${l.rpe} von 10` : ''}${l.foc ? `, Fokus ${l.foc}` : ''}</span>${l.aim ? `<span class="s" style="display:block">Ziel: ${esc(l.aim)}</span>` : ''}${l.good ? `<span class="s" style="display:block">Gut: ${esc(l.good)}</span>` : ''}${l.bad ? `<span class="s" style="display:block">Nicht gut: ${esc(l.bad)}</span>` : ''}</span></button>`;
 function shMonth(ym) { const l = allLogs().filter(x => x.date.startsWith(ym)), pickF = k => l.filter(x => x[k]).map(x => `<li>${esc(x[k])}<div class="small">${short(x.date)}</div></li>`).join(''); return { title: MO[+ym.slice(5) - 1], html: l.length ? `${[['good', 'Was gut war'], ['bad', 'Was nicht gut war']].map(([k, n]) => pickF(k) ? `<h2>${n}</h2><div class="card"><ul class="rules">${pickF(k)}</ul></div>` : '').join('')}<h2>Alle Einheiten</h2><div class="card">${l.map(logRow).join('')}</div>` : '<p class="empty">Noch keine Einträge.</p>' }; }
 let logQ = '', logK = '', logMax = 40;
 function vLog() {
-  const q = logQ.toLowerCase(), l = allLogs().filter(x => (!logK || x.k === logK) && (!q || [x.title, x.did, x.good, x.bad, x.next, x.m?.opp, x.m?.score].join(' ').toLowerCase().includes(q)));
+  const q = logQ.toLowerCase(), l = allLogs().filter(x => (!logK || x.k === logK) && (!q || [x.title, x.aim, x.did, x.good, x.bad, x.next, x.m?.opp, x.m?.score].join(' ').toLowerCase().includes(q)));
   return `<div class="stack"><input id="q" type="search" placeholder="Suchen" aria-label="Tagebuch durchsuchen" value="${esc(logQ)}" oninput="logQ=this.value;exRedraw()"><div class="pills">${Object.entries({ '': 'Alle', ...KIND }).filter(([k]) => k !== 'rest').map(([k, n]) => `<button class="pill ${logK === k ? 'on' : ''}" onclick="logK='${k}';render()">${n}</button>`).join('')}</div>
     ${l.length ? `<div class="card">${l.slice(0, logMax).map(logRow).join('')}</div>` : '<p class="empty">Noch nichts eingetragen.</p>'}${l.length > logMax ? '<button class="btn soft" onclick="logMax+=60;render()">Mehr</button>' : ''}</div>`;
 }
 function shLog(id) {
   const l = LOGS[id]; if (!l) return null; const ex = Object.entries(l.ex || {}).filter(([, s]) => s.length);
-  return { title: KIND[l.k] || 'Eintrag', html: `<h1>${esc(l.title)}</h1><p class="sub" style="margin:0 4px 14px">${nice(l.date)}</p><div class="stack">${l.k === 'match' ? matchFields(id, l.date, l, { opp: '' }) : ''}${logFields(id, l.date, l)}${ex.length ? `<div class="card"><ul class="rules">${ex.map(([e, s]) => `<li><b>${esc(EX[e]?.name || e)}</b><div class="s sub">${s.map(setTxt).join(', ')}</div></li>`).join('')}</ul></div>` : ''}<button class="btn red" onclick="if(confirm('Eintrag löschen?')){saveLog('${id}','${l.date}',{off:true});closeS()}">Eintrag löschen</button></div>` };
+  return { title: KIND[l.k] || 'Eintrag', html: `<h1>${esc(l.title)}</h1><p class="sub" style="margin:0 4px 14px">${nice(l.date)}</p><div class="stack">${l.aim ? `<div class="card pad"><p class="small">Ziel</p><p>${esc(l.aim)}</p></div>` : ''}${l.k === 'match' ? matchFields(id, l.date, l, { opp: '' }) : ''}${logFields(id, l.date, l)}${ex.length ? `<div class="card"><ul class="rules">${ex.map(([e, s]) => `<li><b>${esc(EX[e]?.name || e)}</b><div class="s sub">${s.map(setTxt).join(', ')}</div></li>`).join('')}</ul></div>` : ''}<button class="btn red" onclick="if(confirm('Eintrag löschen?')){saveLog('${id}','${l.date}',{off:true});closeS()}">Eintrag löschen</button></div>` };
 }
 
 // ---------- Tests ----------
@@ -629,6 +629,7 @@ function onReady() {
     CATS.forEach(c => (old[c.k] || []).forEach(t => { if (!findSimilar(t, c.k, fresh.concat(L)) && !(PLAN.rules?.[c.k] || []).some(r => similar(r, t))) add(t, c.k, 'regel'); }));
     f.learnings = fresh.concat(L); f.curatedV2 = true;
   }
+  const nw = PLAN.learnNew; if (nw && raw.learnV !== nw.v) { const L = f.learnings || clone(learnings()); nw.l.forEach(x => { if (!findSimilar(x.text, x.cat, L)) L.unshift({ id: nid('l'), text: x.text, cat: x.cat, date: today(), source: 'kern', key: normKey(x.text), n: 1 }); }); f.learnings = L; f.learnV = nw.v; }
   const have = new Set(tests().map(t => t.name)); if (!raw.testsV2) { f.tests = [...tests(), ...PRESET_TESTS.filter(p => !have.has(p.name)).map(p => ({ id: nid('t'), name: p.name, cat: p.cat, kind: p.kind, protocol: p.protocol || [], results: [], ...(p.zones ? { zones: p.zones.map(([name, n]) => ({ name, n })) } : {}), ...(p.metrics ? { metrics: p.metrics.map(([name, better]) => ({ name, better })) } : {}) }))]; f.testsV2 = true; }
   if (Object.keys(f).length) saveMain(f);
   if (inbox) { const t = inbox; inbox = null; try { sessionStorage.removeItem('mm_inbox'); } catch (e) { } const [a, b] = addTexts(t, null, 'notizen'); tab = 'buch'; segs.buch = 'saetze'; toast(a ? `${a} neu einsortiert${b ? `, ${b} zusammengeführt` : ''}` : 'Nichts Neues'); }
@@ -659,7 +660,13 @@ function buildEx() { if (!PLAN) return; EX = Object.fromEntries(PLAN.exercises.m
 let unsubs = [];
 (function start() {
   $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); };
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator) {
+    // Neue Version: offene App lädt sich selbst neu, aber nie mitten in einer Eingabe, Übung oder im Gespräch
+    const sw = navigator.serviceWorker; let had = !!sw.controller, neu = false;
+    const re = () => { if (neu && !typing() && !sheets.length && $('player').hidden && tab !== 'coach') { neu = false; location.reload(); } };
+    sw.addEventListener('controllerchange', () => { if (had) { neu = true; re(); } had = true; });
+    sw.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) { r.update().catch(() => { }); re(); } })).catch(() => { });
+  }
   if (typeof firebase === 'undefined' || !CFG.firebase?.projectId) { $('login').hidden = false; msg('Keine Verbindung. Bitte neu laden.'); return; }
   firebase.initializeApp(CFG.firebase); db = firebase.firestore(); db.enablePersistence({ synchronizeTabs: true }).catch(() => { }); auth = firebase.auth(); auth.getRedirectResult().catch(aerr); loadPlan();
   auth.onAuthStateChanged(u => {

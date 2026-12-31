@@ -14,7 +14,7 @@ const fb = cfg.firebase, HOST = cfg.host || `${fb.projectId}.web.app`, APP = `ht
 const mine = existsSync(P('profile', 'plan.mjs')), DIR = mine ? P('profile') : P('examples', 'profile');
 if (!mine) console.warn('⚠  Kein eigenes Profil – nutze das Beispiel.');
 const load = f => import(pathToFileURL(join(DIR, f)).href);
-const pr = await load('plan.mjs'), { LEARNINGS } = await load('learnings.mjs'), { SESSIONS } = await load('sessions.mjs'), { MENTAL, MENTAL_SPECIAL } = await load('mental.mjs');
+const pr = await load('plan.mjs'), { LEARNINGS, LEARN_NEW } = await load('learnings.mjs'), { SESSIONS } = await load('sessions.mjs'), { MENTAL, MENTAL_SPECIAL } = await load('mental.mjs');
 const legacy = existsSync(join(DIR, 'legacy.json')) ? JSON.parse(readFileSync(join(DIR, 'legacy.json'), 'utf8')).legacy : {};
 
 // ---------- Einheiten prüfen ----------
@@ -49,9 +49,9 @@ for (const ph of pr.PHASES) for (let d = ph.from; d <= ph.to; d = add(d, 1)) {
 const mob = existsSync(join(DIR, 'img'));
 const photos = mob ? Object.fromEntries(readdirSync(join(DIR, 'img')).filter(f => f.endsWith('.webp')).map(f => [f.slice(0, -5), 'data:image/webp;base64,' + readFileSync(join(DIR, 'img', f)).toString('base64')])) : {};
 const ex = EXERCISES.map(e => { const { mob: b, ...r } = e; return b && mob ? { ...r, mob: b } : r; });
-const learn = Object.entries(LEARNINGS).flatMap(([cat, l]) => l.map(text => ({ cat, text })));
+const flat = o => Object.entries(o).flatMap(([cat, l]) => l.map(text => ({ cat, text }))), learn = flat(LEARNINGS), learnNew = LEARN_NEW ? { v: LEARN_NEW.v, l: flat(LEARN_NEW.l) } : undefined;
 const out = { v: 10, built: new Date().toISOString(), player: pr.PLAYER, goal: pr.GOAL, phases: pr.PHASES, days, matches, sessions: S, exercises: ex, groups: GROUPS, areas: AREAS,
-  late: pr.LATE || null, gameplans: pr.GAMEPLANS, rules: pr.RULES, analyses: pr.ANALYSES || [], seedlogs: pr.SEEDLOGS || [], seedpr: pr.SEEDPR || [], learn, legacy, photos,
+  late: pr.LATE || null, gameplans: pr.GAMEPLANS, rules: pr.RULES, analyses: pr.ANALYSES || [], seedlogs: pr.SEEDLOGS || [], seedpr: pr.SEEDPR || [], learn, learnNew, legacy, photos,
   base: BASE.map(([id, n, u, better, why, how]) => ({ id, n, u, better, why, how, ...(pr.BASE_SEED?.[id] ? { seed: pr.BASE_SEED[id] } : {}) })), fuel: pr.FUEL || null };
 // Mit eigenem Coach-Code wird der Plan verschlüsselt ausgeliefert (AES-256-GCM). Lesen kann ihn nur, wer angemeldet ist und den Code hat.
 const code = /^[a-f0-9]{40}$/.test(cfg.coachCode || '') ? cfg.coachCode : null;

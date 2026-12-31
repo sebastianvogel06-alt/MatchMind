@@ -1,11 +1,16 @@
 # Changelog
 
+## 2.1.1
+- Offene App lädt sich nach einem Update selbst neu
+- Ziel und Fokus bei jeder Einheit, auch Kraft und Ausdauer
+- 16-Sekunden-Reset, Sprint und Spider Run als Werte, Kraft mit Stufen, `LEARN_NEW` für nachgetragene Merksätze
+
 ## 2.1.0
 - Heute: der Tag als Ballwechsel, jede Einheit ist ein Aufsprung
 - Trainerteam: Gespräch mit Claude direkt in der App (eigener API-Schlüssel, bleibt auf dem Gerät). Änderungen nur nach Zustimmung
 - Videoanalyse in der App: Treffpunkt einstellen, 12 Bilder, Ergebnis wird gespeichert
 - Apple Health über einen iPhone-Kurzbefehl: Schlaf, HRV, Ruhepuls
-- Fokus-Übungen: Zwischen den Punkten, Reaktion, Atem zählen, Runterkommen
+- Fokus-Übungen: 16-Sekunden-Reset, Reaktion, Atem zählen, Runterkommen
 - Werte, die das Team braucht, mit Verlauf. Stunden pro Woche
 - Mehr Übungen, Einheiten mit Steigerung (`PROG` im Profil), Seite für Essen (`FUEL`)
 
