@@ -97,16 +97,17 @@ function drawSheets(fresh) {
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheets.length) closeS(); });
 // Nie neu zeichnen, während du tippst
 const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== 'q'; };
-function refresh() { if (typing() || !$('player').hidden) { stale = true; return; } stale = false; render(); if (sheets.length) drawSheets(); }
+function refresh() { if (typing() || (sheets.length && film) || !$('player').hidden) { stale = true; return; } stale = false; render(); if (sheets.length) drawSheets(); }
 document.addEventListener('focusout', () => setTimeout(() => { if (stale) refresh(); }, 250));
-function go(t) { tab = t; view = today(); weekOf = monday(today()); render(); scrollTo(0, 0); }
+function go(t) { tab = t; view = today(); weekOf = monday(today()); render(); scrollTo(0, 0); if (t === 'coach' && talk.length) coachEnd(); }
 function seg(area, v) { segs[area] = v; render(); scrollTo(0, 0); }
 const segBar = (area, o) => `<div class="seg" role="tablist">${Object.entries(o).map(([k, n]) => `<button role="tab" aria-selected="${segs[area] === k}" class="${segs[area] === k ? 'on' : ''}" onclick="seg('${area}','${k}')">${n}</button>`).join('')}</div>`;
 function render() {
   flushAll();
   document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
   if (!PLAN) { if (!$('kc')) $('view').innerHTML = '<p class="empty">Lädt …</p>'; return; }
-  $('view').innerHTML = { heute: vHeute, plan: vPlan, buch: vBuch, stand: vStand }[tab]();
+  document.body.dataset.tab = tab; document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.dataset.c = m.dataset.c || m.content; m.content = tab === 'heute' ? getComputedStyle(document.body).getPropertyValue('--surf').trim() : m.dataset.c; });
+  $('view').innerHTML = { heute: vHeute, plan: vPlan, coach: vCoach, buch: vBuch, stand: vStand }[tab]();
   $('view').querySelectorAll('textarea').forEach(grow);
 }
 const head = (t, s) => `<header class="head"><div><p class="sub">${s || ''}</p><h1>${t}</h1></div><button class="avatar" aria-label="Einstellungen" onclick="openS(shSettings)">${esc((PLAN.player.name || '?')[0])}</button></header>`;
@@ -114,34 +115,46 @@ const head = (t, s) => `<header class="head"><div><p class="sub">${s || ''}</p><
 // ---------- Heute ----------
 function itemRow(it, d) {
   const s = info(it, d), l = LOGS[it.i], n = s.x?.length || s.s?.length;
-  return `<div class="row ${l?.done ? 'done' : ''}">${icon(s.k)}<button class="g" onclick="openItem('${d}','${it.i}')"><div class="t">${esc(s.n)}</div><div class="s num">${it.t}${s.d ? ` · ${s.d} min` : ''}${n > 1 && s.k !== 'mental' ? ` · ${n} Übungen` : ''}${s.k === 'match' && s.cue ? ` · ${esc(s.cue)}` : ''}</div></button>
-    ${s.k === 'rest' ? '' : `<button class="tick ${l?.done ? 'on' : ''}" aria-label="${esc(s.n)} ${l?.done ? 'erledigt' : 'abhaken'}" onclick="toggleDone('${d}','${it.i}')"></button>`}</div>`;
+  return `<div class="row ${l?.done ? 'done' : ''}"><span class="hh num">${it.t}</span><button class="g" onclick="openItem('${d}','${it.i}')"><div class="t">${esc(s.n)}</div><div class="s num">${[s.k === 'match' ? esc(s.cue) : s.d ? `${s.d} min` : '', n > 1 && s.k !== 'mental' ? `${n} Übungen` : ''].filter(Boolean).join(', ')}</div></button>${icon(s.k)}
+    ${s.k === 'rest' ? '<span class="tick" style="visibility:hidden"></span>' : `<button class="tick ${l?.done ? 'on' : ''}" aria-label="${esc(s.n)} ${l?.done ? 'erledigt' : 'abhaken'}" onclick="toggleDone('${d}','${it.i}')"></button>`}</div>`;
 }
 const openItem = (d, i) => { editing = false; openS(() => shItem(d, i)); };
 function toggleDone(d, i) { const on = !LOGS[i]?.done; saveLog(i, d, { done: on }); render(); if (on && !LOGS[i].did && !LOGS[i].good) { const k = info(find(d, i), d).k; if (/tennis|gym|match|cardio/.test(k)) openItem(d, i); } }
+// Der Tag als Ballwechsel: jede Einheit ist ein Aufsprung, der Ball ist jetzt. Lange Pause = hoher Bogen.
+const mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+function rally(l, d) {
+  const n = l.length; if (!n) return ''; const now = d === today() ? new Date().getHours() * 60 + new Date().getMinutes() : d < today() ? 1440 : 0, X = i => n === 1 ? 195 : 30 + i * 330 / (n - 1), Y = 150, T = l.map(x => mins(x.t));
+  const H = i => 34 + Math.min(1, (T[i + 1] - T[i]) / 420) * 54, arc = i => `M${X(i)} ${Y}Q${(X(i) + X(i + 1)) / 2} ${Y - 2 * H(i)} ${X(i + 1)} ${Y}`;
+  let k = T.findIndex(t => t > now); if (k < 0) k = n; const cur = k - 1; let bx = X(0) - 16, by = 96; if (cur >= n - 1) { bx = X(n - 1); by = Y - 9; } else if (cur >= 0) { const f = (now - T[cur]) / Math.max(1, T[k] - T[cur]); bx = X(cur) + (X(k) - X(cur)) * f; by = Y - 4 * H(cur) * f * (1 - f) - (f < .05 ? 9 : 0); }
+  return `<svg class="rally" viewBox="0 0 390 184" role="group" aria-label="Dein Tag als Ballwechsel"><g fill="none" stroke="#fff" stroke-width="1.6" opacity=".34"><path d="M66 104H324L384 176H6zM128 104 96 176M262 104 294 176M113 137H277"/></g><path d="M195 78V174" stroke="#fff" stroke-width="2.4" opacity=".5"/><path d="M195 78 190 84V178L195 172z" fill="#fff" opacity=".16"/>
+    <g fill="none" stroke-linecap="round">${l.slice(1).map((_, i) => `<path d="${arc(i)}" stroke="${i < cur ? 'var(--ball)' : '#fff'}" stroke-width="2" ${i < cur ? '' : 'stroke-dasharray=".1 6" opacity=".75"'}/>`).join('')}</g>
+    ${l.map((it, i) => { const on = LOGS[it.i]?.done; return `<g class="bn" role="button" tabindex="0" aria-label="${it.t} ${esc(info(it, d).n)}" onclick="openItem('${d}','${it.i}')" onkeydown="if(event.key==='Enter')this.onclick()"><rect x="${X(i) - 24}" y="112" width="48" height="70" fill="transparent"/><ellipse cx="${X(i)}" cy="${Y}" rx="9" ry="4.500" fill="${on ? 'var(--ball)' : 'var(--surf)'}" stroke="${on ? 'var(--ball)' : '#fff'}" stroke-width="2"/><text x="${X(i)}" y="172" text-anchor="middle">${it.t}</text></g>`; }).join('')}
+    ${d === today() ? `<g class="ball ${rally.seen ? '' : (rally.seen = 1, 'fly')}" style="transform:translate(${bx.toFixed(1)}px,${by.toFixed(1)}px)"><circle r="8" fill="var(--ball)"/><path d="M-5.500-5.800Q-1 0-5.500 5.800M5.500-5.800Q1 0 5.500 5.800" fill="none" stroke="#fff" stroke-width="1.300"/></g>` : ''}</svg>`;
+}
 function vHeute() {
-  const d = view, l = items(d), ph = phaseOf(d), w = wellOf(d), msg = (raw.coachMsgs || [])[0], fresh = msg && d === today() && msg.date >= addD(d, -1);
+  const d = view, l = items(d), ph = phaseOf(d), w = wellOf(d), h = hpOf(d), msg = coachToday(), r = w || h ? ready4(w, d) : null;
   const pins = learnings().filter(x => x.pinned), pin = pins.length ? pins[Math.floor(day(d).getTime() / 864e5) % pins.length] : null, due = dueCards().length;
-  const nextM = Object.values(PLAN.matches).find(m => m.date >= d), left = nextM ? Math.round((day(nextM.date) - day(d)) / 864e5) : null;
-  return head(d === today() ? 'Heute' : WD[day(d).getDay()], nice(d)) + `<div class="stack">
-    ${fresh ? `<button class="coach min" onclick="openS(shCoach)"><b>${esc(msg.focus || 'Dein Coach-Team')}</b><span class="txt sub">${esc(msg.message)}</span></button>` : ''}
-    ${d === today() ? `<div class="card"><button class="row chev" style="--inset:16px" onclick="openS(shWell)"><div class="g"><div class="t">${w ? ready4(w)[0] : 'Wie fühlst du dich?'}</div><div class="s">${w ? ready4(w)[1] : 'Kurzer Check, 10 Sekunden'}</div></div></button></div>` : ''}
+  const nextM = Object.values(PLAN.matches).find(m => m.date >= d), left = nextM ? Math.round((day(nextM.date) - day(d)) / 864e5) : null, now = new Date().getHours() * 60 + new Date().getMinutes();
+  const open = l.filter(x => !LOGS[x.i]?.done && info(x, d).k !== 'rest'), nx = open.find(x => mins(x.t) + (info(x, d).d || 30) > now) || open[open.length - 1], ns = nx && info(nx, d);
+  return `<section class="top"><header class="head"><div><p>${nice(d)}</p><h1>Heute</h1></div><button class="avatar" aria-label="Einstellungen" onclick="openS(shSettings)">${esc((PLAN.player.name || '?')[0])}</button></header>${rally(l, d)}
+    ${ns ? `<button class="next" onclick="openItem('${d}','${nx.i}')"><span class="g"><span class="nt">${esc(ns.n)}</span><span class="ns">${nx.t}${ns.cue ? `. ${esc(ns.cue)}` : ''}</span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : l.length ? '<p class="next"><span class="g"><span class="nt">Alles geschafft</span><span class="ns">Jetzt erholen und freuen.</span></span></p>' : ''}</section><div class="stack">
+    <button class="vals ${h ? 'full' : ''}" onclick="openS(shWell)"><div><b>${r ? r[0] : 'Wie geht’s?'}</b><span>${r ? r[1] : 'Kurzer Check, 10 Sekunden'}</span></div>${h ? hpCells({ ...h, schritte: 0, gewicht: 0 }) : ''}</button>
+    ${msg ? `<button class="say" onclick="go('coach')"><b>${esc(msg.focus || 'Dein Trainerteam')}</b><span>${esc(msg.message)}</span></button>` : ''}
     <div class="card">${l.length ? l.map(it => itemRow(it, d)).join('') : `<p class="empty">${d > PLAN.phases[PLAN.phases.length - 1].to ? 'Der Plan geht bis Mitte Mai. Danach planen wir den Sommer.' : 'Nichts geplant.'}</p>`}</div>
     <button class="link" onclick="openS(()=>shAdd('${d}'))">Einheit hinzufügen</button>
-    ${pin ? `<div class="card pad"><p class="small">${esc(CAT[pin.cat]?.l || '')}</p><p>${esc(pin.text)}</p></div>` : ''}
-    ${due && d === today() ? `<div class="card"><button class="row chev" style="--inset:16px" onclick="tab='buch';segs.buch='rep';render()"><div class="g"><div class="t">${Math.min(due, 8)} Merksätze wiederholen</div></div></button></div>` : ''}
+    ${pin ? `<p class="quote">${esc(pin.text)}</p>` : ''}${due ? `<button class="link" style="display:block" onclick="tab='buch';segs.buch='rep';render();scrollTo(0,0)">${Math.min(due, 8)} Merksätze wiederholen</button>` : ''}
     <p class="small" style="padding:2px 4px">${ph ? `${esc(ph.n)}: ${esc(ph.goal)}` : ''}${left != null && left < 60 ? left ? ` Nächstes Match in ${left} ${left === 1 ? 'Tag' : 'Tagen'}.` : ' Heute ist Matchtag.' : ''}</p></div>`;
 }
 
 // ---------- Befinden ----------
 const WELL = [['sleep', 'Schlaf'], ['legs', 'Beine'], ['energy', 'Energie'], ['mind', 'Kopf']];
 const wellOf = d => { const w = months[d.slice(0, 7)]?.well?.[d]; return w && WELL.every(([k]) => +w[k]) ? w : null; };
-function ready4(w) { const a = WELL.reduce((s, [k]) => s + +w[k], 0) / 4 - (+w.hours && +w.hours < 7 ? .5 : 0) - (w.pain ? .7 : 0); return a >= 3.700 ? ['Bereit', 'Trainiere wie geplant.', 3] : a >= 2.700 ? ['Etwas müde', 'Ein Satz weniger, Technik ja, Maximum nein.', 2] : ['Heute ruhig', 'Dehnen und Mental. Den Rest verschieben.', 1]; }
+function ready4(w, d = today()) { const h = +w?.hours || hpOf(d)?.schlaf || 0, a = (w ? WELL.reduce((s, [k]) => s + +w[k], 0) / 4 - (w.pain ? .7 : 0) : 4) - (h && h < 7 ? h < 6 ? 1 : .5 : 0) + hpScore(d); return a >= 3.700 ? ['Bereit', 'Trainiere wie geplant.', 3] : a >= 2.700 ? ['Etwas müde', 'Ein Satz weniger, Technik ja, Maximum nein.', 2] : ['Heute ruhig', 'Dehnen und Mental. Den Rest verschieben.', 1]; }
 const setWell = (k, v) => { const d = today(); saveMonth(d.slice(0, 7), { well: { [d]: { [k]: v } } }); drawSheets(); };
 function shWell() {
   const w = months[today().slice(0, 7)]?.well?.[today()] || {};
   return { title: 'Befinden', right: '<button class="link" onclick="closeS()">Fertig</button>', html: `<div class="stack">${WELL.map(([k, n]) => `<div class="card pad"><label>${n}</label><div class="faces">${[1, 2, 3, 4, 5].map(v => `<button class="${+w[k] === v ? 'on' : ''}" aria-label="${n} ${v} von 5" onclick="setWell('${k}',${v})">${v}</button>`).join('')}</div></div>`).join('')}<p class="small" style="padding:0 4px">1 ist schlecht, 5 ist sehr gut.</p>
-    <div class="two"><div><label for="wh">Stunden Schlaf</label><input id="wh" type="number" inputmode="decimal" step=".5" value="${esc(w.hours || '')}" onchange="setWell('hours',this.value)"></div><div><label for="wp">Tut etwas weh?</label><select id="wp" onchange="setWell('pain',this.value)"><option value="">Nein</option>${Object.entries(PLAN.areas).map(([k, n]) => `<option value="${k}" ${w.pain === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div></div>` };
+    <div class="two"><div><label for="wh">Stunden Schlaf</label><input id="wh" type="number" inputmode="decimal" step=".5" value="${esc(w.hours || hpOf(today())?.schlaf || '')}" onchange="setWell('hours',this.value)"></div><div><label for="wp">Tut etwas weh?</label><select id="wp" onchange="setWell('pain',this.value)"><option value="">Nein</option>${Object.entries(PLAN.areas).map(([k, n]) => `<option value="${k}" ${w.pain === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div><button class="link" onclick="openS(shHealth)">Apple Health ${raw.healthCode ? 'ansehen' : 'verbinden'}</button></div>` };
 }
 
 // ---------- Merksätze: Bereiche, Zuordnung, Ähnlichkeit ----------
@@ -260,7 +273,9 @@ function shItem(d, i) {
   return { title: KIND[s.k], right: s.x?.length || editing ? `<button class="link" onclick="editing=!editing;drawSheets()">${editing ? 'Fertig' : 'Ändern'}</button>` : '', html: `
     <h1>${esc(s.n)}</h1><p class="sub" style="margin:0 4px 14px"><span class="num">${short(d)} ${it.t}${s.d ? `, ${s.d} min` : ''}</span>${s.cue ? `<br>${esc(s.cue)}` : ''}</p>
     <div class="stack">${it.s === 'mob_am' && coachToday() ? `<div class="card pad"><p class="small">Dein Coach-Team</p>${coachToday().focus ? `<h3>${esc(coachToday().focus)}</h3>` : ''}<p style="white-space:pre-wrap">${esc(coachToday().message)}</p></div>` : ''}${s.w ? `<div class="card pad sub">${esc(s.w)}</div>` : ''}
-    ${timed ? `<button class="btn" onclick="play(${q})">Starten</button>` : ''}
+    ${timed ? `<button class="btn" onclick="play(${q})">Starten</button>` : ''}${s.tool ? `<button class="btn soft" onclick="tool('${s.tool}')">Dazu üben: ${TOOLS[s.tool][0]}</button>` : ''}
+    ${/tennis|match/.test(s.k) ? `<div><label for="f_aim">Mein eines Ziel</label><textarea id="f_aim" rows="1" placeholder="${esc(s.cue || 'Eine Sache, nicht fünf')}" oninput="field(${q},'aim',this)">${esc(l.aim)}</textarea></div>` : ''}
+    ${/^serve/.test(it.s) ? '<button class="btn soft" onclick="openS(shFilm)">Aufschlag filmen und analysieren</button>' : ''}
     ${s.k === 'match' ? `<button class="btn soft" onclick="openS(()=>shScout('${it.md || d}'))">Spielplan gegen ${esc(s.opp || 'den Gegner')}</button>` : ''}
     ${PLAN.late && /^team/.test(it.s) ? `<button class="btn soft" onclick="setLate(${q},${it.t !== PLAN.late.late})">${it.t === PLAN.late.late ? `Doch um ${PLAN.late.early} Uhr` : `Heute erst um ${PLAN.late.late} Uhr`}</button>` : ''}
     ${rows || steps ? `<div class="card">${rows}${steps}</div>` : ''}
@@ -268,7 +283,7 @@ function shItem(d, i) {
     ${s.mine?.length ? `<div class="card pad"><p class="small">Deine Sätze dazu</p>${s.mine.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
     ${s.apply ? `<div class="card pad"><p class="small">Morgen auf dem Platz</p><p>${esc(s.apply)}</p></div>` : ''}
     <h2>${s.k === 'match' ? 'Mein Match' : 'Tagebuch'}</h2>
-    ${s.k === 'match' ? matchFields(i, d, l, s) : ''}${logFields(i, d, l)}${s.k === 'mental' || s.k === 'mobility' ? '' : rpeBar(i, d, l)}
+    ${s.k === 'match' ? matchFields(i, d, l, s) : ''}${logFields(i, d, l)}${s.k === 'mental' || s.k === 'mobility' ? '' : rpeBar(i, d, l)}${/tennis|match/.test(s.k) ? `<div><label>Fokus. 1 abgelenkt, 5 ganz da</label><div class="rpe" style="grid-template-columns:repeat(5,1fr)">${[1, 2, 3, 4, 5].map(v => `<button class="${+l.foc === v ? 'on' : ''}" aria-label="Fokus ${v} von 5" onclick="saveLog(${q},{foc:${v}});drawSheets()">${v}</button>`).join('')}</div></div>` : ''}
     <button class="btn ${l.done ? 'soft' : ''}" onclick="saveLog('${i}','${d}',{done:${!l.done}});${l.done ? 'drawSheets()' : 'closeS()'}">${l.done ? 'Doch nicht erledigt' : 'Erledigt'}</button>
     <div class="card" style="margin-top:26px"><button class="row chev" style="--inset:16px" onclick="openS(()=>shMove(${q}))"><span class="g">Verschieben</span></button><button class="row chev" style="--inset:16px" onclick="openS(()=>shAdd('${d}','${i}'))"><span class="g">Durch andere Einheit ersetzen</span></button><button class="row" style="--inset:16px;color:var(--red)" onclick="dropItem(${q})"><span class="g">Aus dem Tag entfernen</span></button></div></div>` };
 }
@@ -379,7 +394,7 @@ function vPlan() {
 
 // ---------- Spielbuch ----------
 function vBuch() {
-  let h = head('Spielbuch') + segBar('buch', { plan: 'Pläne', saetze: 'Merksätze', rep: 'Wiederholen', ex: 'Übungen' });
+  let h = head('Spielbuch') + segBar('buch', { plan: 'Pläne', saetze: 'Merksätze', kopf: 'Kopf', ex: 'Übungen' });
   if (segs.buch === 'plan') {
     const next = Object.values(PLAN.matches).filter(m => m.date >= today()).slice(0, 6);
     return h + ['A', 'B', 'C'].map(k => { const g = gp(k); return `<div class="card" style="margin-bottom:12px"><div class="pad"><p class="small">Plan ${k}</p><h2 style="margin:0">${editable('gp.' + k + '.n', g.n)}</h2><p class="sub">${editable('gp.' + k + '.when', g.when)}</p></div>${editList('gpr.' + k, g.r)}</div>`; }).join('') +
@@ -387,9 +402,10 @@ function vBuch() {
       <h2>Gegner</h2><div class="card">${next.map(m => `<button class="row chev" style="--inset:16px" onclick="openS(()=>shScout('${m.date}'))"><span class="g"><span class="t" style="display:block">${esc(m.opp)}</span><span class="s num">${short(m.date)}${raw.scout?.[m.date]?.weak ? `. ${esc(raw.scout[m.date].weak)}` : ''}</span></span></button>`).join('') || '<p class="empty">Keine Matches</p>'}</div>`;
   }
   if (segs.buch === 'ex') return h + `<div class="stack">${exFilter(pick.g || 'power')}${exList(e => `openS(()=>shEx('${e.id}'))`, pick.g || 'power')}<button class="link" onclick="newEx()">Neue Übung anlegen</button></div>`;
-  if (segs.buch === 'rep') return h + vRep();
+  if (segs.buch === 'kopf') return h + vKopf();
+  if (segs.buch === 'rep') return h + `<button class="link" onclick="seg('buch','saetze')">Zurück zu den Merksätzen</button>` + vRep();
   const q = pick.lq || '', l = learnings();
-  h += `<div class="stack"><textarea id="nl" rows="1" placeholder="Neuer Merksatz, wird automatisch einsortiert" oninput="grow(this)"></textarea><button class="btn" onclick="addNew()">Speichern</button></div>`;
+  h += `<div class="stack"><textarea id="nl" rows="1" placeholder="Neuer Merksatz, wird automatisch einsortiert" oninput="grow(this)"></textarea><button class="btn" onclick="addNew()">Speichern</button><div class="card"><button class="row chev" style="--inset:16px" onclick="seg('buch','rep')"><span class="g t">Wiederholen</span><span class="s num">${dueCards().length}</span></button>${PLAN.fuel ? '<button class="row chev" style="--inset:16px" onclick="openS(shFuel)"><span class="g t">Essen und Supplemente</span></button>' : ''}</div></div>`;
   return h + CATS.map(c => { const x = l.filter(y => (CAT[y.cat] ? y.cat : 'allgemein') === c.k), r = rulesOf(c.k); return x.length || r.length ? `<h2>${c.l}</h2><div class="card">${editList('rule.' + c.k, r)}${x.length ? `<button class="row chev" style="--inset:16px" onclick="openS(()=>shCat('${c.k}'))"><span class="g sub">${x.length} Notizen</span></button>` : ''}</div>` : ''; }).join('');
 }
 const gp = k => ({ ...PLAN.gameplans[k], ...(raw.gp?.[k] || {}) });
@@ -435,20 +451,38 @@ function utrChart() {
   return `<svg viewBox="0 0 316 144" style="width:100%;display:block" role="img" aria-label="UTR-Verlauf mit Ziel ${val(pts[pts.length - 1][1])}"><g font-size="10" fill="var(--ink2)">${ticks.map(v => `<line x1="30" x2="300" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--sep)" stroke-width=".7"/><text x="24" y="${Y(v) + 3.5}" text-anchor="end">${val(v)}</text>`).join('')}${['01', '04', '07', '10'].map(m => `<text x="${X(YEAR() + '-' + m + '-01')}" y="140">${MO[+m - 1].slice(0, 3)}</text>`).join('')}</g><path d="${line(pts)}" fill="none" stroke="var(--ink3)" stroke-width="1.6" stroke-dasharray="4 4"/><path d="${line(real)}" fill="none" stroke="var(--tint)" stroke-width="2.4" stroke-linejoin="round"/>${real.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.6" fill="var(--tint)"/>`).join('')}</svg>`;
 }
 function vStand() {
-  const h = head('Fortschritt') + segBar('stand', { ueber: 'Überblick', log: 'Tagebuch', tests: 'Tests', video: 'Videos' });
+  const h = head('Fortschritt') + segBar('stand', { ueber: 'Überblick', log: 'Tagebuch', tests: 'Werte', video: 'Videos' });
   return h + { ueber: vUeber, log: vLog, tests: vTests, video: vVideo }[segs.stand]();
 }
-function vUeber() {
-  const y = YEAR(), s = stats(y + '-01-01', y + '-12-31'), mon = monday(today()), wk = stats(mon, addD(mon, 6)), cur = utrs().slice(-1)[0], act = {};
-  allLogs().filter(l => l.done).forEach(l => act[l.date] = (act[l.date] || 0) + 1);
-  const start = monday(addD(today(), -7 * 22)), cells = Array.from({ length: 23 * 7 }, (_, n) => addD(start, n)).filter(d => d <= addD(mon, 6)).map(d => { const n = act[d] || 0; return `<i class="${n > 4 ? 'l3' : n > 2 ? 'l2' : n ? 'l1' : ''}" title="${short(d)}: ${n}"></i>`; }).join('');
-  const prs = Object.keys(EX).map(id => [id, best(id)]).filter(x => x[1]?.w).sort((a, b) => b[1].date.localeCompare(a[1].date)).slice(0, 8);
-  return `<div class="stack"><div class="card pad"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><h3>UTR ${cur ? val(+cur.v, 2) : val(PLAN.goal?.from[1] || 0)}</h3><button class="link" style="min-height:32px;padding:0" onclick="addUtr()">Eintragen</button></div>${utrChart()}<p class="small">Gestrichelt: der Weg zum Ziel, ${esc(PLAN.player.goal)}.</p></div>
-    <div class="stat"><div><b>${wk.n}</b><span class="small">diese Woche</span></div><div><b>${val(wk.tennis)}</b><span class="small">Std. Tennis</span></div><div><b>${streak()}</b><span class="small">Tage am Stück</span></div></div>
-    <div class="card pad"><h3 style="margin-bottom:10px">Letzte 6 Monate</h3><div class="heat">${cells}</div></div>
-    <div class="card"><button class="row chev" style="--inset:16px" onclick="openS(shYear)"><span class="g"><span class="t" style="display:block">Rückblick ${y}</span><span class="s">${units(s.n)}, ${val(s.h, 0)} Stunden, ${s.w}:${s.l} Matches</span></span></button></div></div>
-    ${prs.length ? `<h2>Bestwerte</h2><div class="card">${prs.map(([id, b]) => `<button class="row chev" style="--inset:16px" onclick="openS(()=>shEx('${id}'))"><span class="g"><span class="t" style="display:block">${esc(EX[id].name)}</span><span class="s">${short(b.date)}</span></span><b class="num">${setTxt(b)}</b></button>`).join('')}</div>` : ''}`;
+function weekBars() {
+  const m = monday(today()), W = Array.from({ length: 10 }, (_, n) => { const a = addD(m, -7 * (9 - n)), z = stats(a, addD(a, 6)); return { a, t: z.tennis, o: Math.max(0, z.h - z.tennis) }; }), mx = Math.max(4, ...W.map(w => w.t + w.o));
+  return `<svg viewBox="0 0 320 116" style="width:100%;display:block" role="img" aria-label="Stunden pro Woche, Tennis und Rest">${W.map((w, i) => { const x = 4 + i * 32, h = v => v / mx * 78, t = h(w.t), o = h(w.o), sum = w.t + w.o; return `<rect x="${x}" y="${96 - t}" width="22" height="${t}" rx="${Math.min(4, t / 2)}" fill="var(--tint)"/>${o ? `<rect x="${x}" y="${96 - t - o - (t ? 2 : 0)}" width="22" height="${o}" rx="${Math.min(4, o / 2)}" fill="var(--ink3)"/>` : ''}${sum ? `<text x="${x + 11}" y="${88 - t - o - 3}" text-anchor="middle" font-size="10" fill="var(--ink2)">${val(sum, 0)}</text>` : `<rect x="${x}" y="95" width="22" height="1.500" fill="var(--sep)"/>`}<text x="${x + 11}" y="111" text-anchor="middle" font-size="9.500" fill="var(--ink2)">${day(w.a).getDate()}.${day(w.a).getMonth() + 1}.</text>`; }).join('')}</svg>`;
 }
+function vUeber() {
+  const y = YEAR(), s = stats(y + '-01-01', y + '-12-31'), mon = monday(today()), wk = stats(mon, addD(mon, 6)), cur = utrs().slice(-1)[0], miss = baseMiss().length;
+  const prs = Object.keys(EX).map(id => [id, best(id)]).filter(x => x[1]?.w).sort((a, b) => b[1].date.localeCompare(a[1].date)).slice(0, 8);
+  return `<div class="stack"><div class="card pad"><div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px"><div><p class="sub">UTR, Ziel ${esc(PLAN.player.goal.replace(/^UTR /, ''))}</p><p class="mega num">${cur ? val(+cur.v, 2) : val(PLAN.goal?.from[1] || 0)}</p></div><button class="link" onclick="addUtr()">Eintragen</button></div>${utrChart()}</div>
+    <button class="btn" onclick="openS(shFilm)">Video analysieren</button>
+    ${miss ? `<div class="card"><button class="row chev" style="--inset:16px" onclick="seg('stand','tests')"><span class="g"><span class="t" style="display:block">${miss} Werte fehlen dem Team noch</span><span class="s">Damit planen wir genauer</span></span></button></div>` : ''}
+    <div class="card pad"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><h3>Stunden pro Woche</h3><span class="small"><i class="dot" style="background:var(--tint)"></i>Tennis <i class="dot" style="background:var(--ink3);margin-left:8px"></i>Rest</span></div>${weekBars()}<p class="small" style="margin-top:6px">Diese Woche ${units(wk.n)}, ${streak()} Tage am Stück.</p></div>
+    <div class="card"><button class="row chev" style="--inset:16px" onclick="openS(shYear)"><span class="g"><span class="t" style="display:block">Rückblick ${y}</span><span class="s">${units(s.n)}, ${val(s.h, 0)} Stunden, ${s.w}:${s.l} Matches</span></span></button></div></div>
+    ${prs.length ? `<h2>Bestwerte im Gym</h2><div class="card">${prs.map(([id, b]) => `<button class="row chev" style="--inset:16px" onclick="openS(()=>shEx('${id}'))"><span class="g"><span class="t" style="display:block">${esc(EX[id].name)}</span><span class="s">${short(b.date)}</span></span><b class="num">${setTxt(b)}</b></button>`).join('')}</div>` : ''}`;
+}
+// ---------- Werte, die das Team braucht ----------
+const baseOf = b => { const l = [...(raw.base?.[b.id] || [])].sort((x, y) => x.date.localeCompare(y.date)); return b.seed && !l.length ? [{ date: b.seed[0], v: b.seed[1], alt: true }] : l; };
+const baseMiss = () => (PLAN.base || []).filter(b => !baseOf(b).length);
+const baseTxt = (b, x) => `${val(x.v, 1)}${b.u ? ' ' + b.u : ''}`;
+function vBase() {
+  const L = PLAN.base || []; if (!L.length) return ''; const miss = baseMiss(), have = L.filter(b => baseOf(b).length);
+  return `${miss.length ? `<h2 style="margin-top:6px">Das brauchen wir von dir</h2><div class="card">${miss.map(b => `<button class="row chev" style="--inset:16px" onclick="openS(()=>shBase('${b.id}'))"><span class="g"><span class="t" style="display:block">${esc(b.n)}</span><span class="s">${esc(b.why)}</span></span></button>`).join('')}</div>` : ''}${have.length ? `<h2>Deine Werte</h2><div class="card">${have.map(b => { const l = baseOf(b), x = l[l.length - 1]; return `<button class="row chev" style="--inset:16px" onclick="openS(()=>shBase('${b.id}'))"><span class="g"><span class="t" style="display:block">${esc(b.n)}</span><span class="s">${x.alt ? 'Aus deinen Notizen, bitte bestätigen' : short(x.date)}</span></span><b class="num">${esc(baseTxt(b, x))}</b></button>`; }).join('')}</div>` : ''}<h2>Tests</h2>`;
+}
+function shBase(id) {
+  const b = PLAN.base.find(x => x.id === id), l = baseOf(b).reverse();
+  return { title: 'Wert', html: `<h1>${esc(b.n)}</h1><p class="sub" style="margin:2px 4px 14px">${esc(b.why)} ${esc(b.how)}</p><div class="stack"><div><label for="bv">Neuer Wert${b.u ? ` in ${esc(b.u)}` : ''}</label><input id="bv" inputmode="decimal" placeholder="${l[0] ? val(l[0].v) : ''}"></div><button class="btn" onclick="saveBase('${id}')">Speichern</button>${l.length ? `<div class="card">${l.map((x, i) => `<div class="row" style="--inset:16px"><span class="g"><span class="t">${esc(baseTxt(b, x))}</span> <span class="s">${x.alt ? 'aus deinen Notizen' : short(x.date)}</span></span>${x.alt ? '' : `<button class="small" style="min-height:40px;color:var(--red)" onclick="delBase('${id}',${l.length - 1 - i})">Löschen</button>`}</div>`).join('')}</div>` : ''}</div>` };
+}
+function saveBase(id) { let t = $('bv').value.trim().replace(',', '.'); const m = t.match(/^(\d+):(\d\d)$/); const v = m ? +m[1] + m[2] / 60 : +t; if (!t || !(v >= 0)) return toast('Bitte eine Zahl eintragen'); const l = (raw.base?.[id] || []).filter(x => x.date !== today()); saveMain({ base: { [id]: [...l, { date: today(), v }] } }); closeS(); toast('Gespeichert'); }
+function delBase(id, i) { const l = [...raw.base[id]].sort((x, y) => x.date.localeCompare(y.date)); l.splice(i, 1); saveMain({ base: { [id]: l } }); drawSheets(); }
+const shFuel = () => ({ title: 'Essen', html: `<h1 style="margin-bottom:12px">Essen und Supplemente</h1><div class="stack">${PLAN.fuel.map(f => `<div class="card pad"><h3>${esc(f.n)}</h3><p class="small" style="margin-bottom:4px">${esc(f.s)}</p><p>${esc(f.t)}</p></div>`).join('')}<p class="small" style="padding:0 4px">Allgemeine Empfehlungen, kein Ersatz für ärztlichen Rat.</p></div>` });
 function addUtr() { const v = parseFloat((prompt('Dein UTR heute, zum Beispiel 9,2') || '').replace(',', '.')); if (!(v > 1 && v < 17)) return; saveMain({ utr: [...utrs().filter(u => u.date !== today()), { date: today(), v }] }); render(); }
 function shYear() {
   const y = YEAR(), tot = stats(y + '-01-01', y + '-12-31');
@@ -473,7 +507,7 @@ const tests = () => raw.tests || [];
 const zt = (t, r) => { let n = 0, i = 0, z = 0; t.zones.forEach((q, k) => { const v = (r.z || [])[k] || {}; n += +q.n; i += +v.in || 0; z += +v.ziel || 0; }); return { ziel: n ? Math.round(z / n * 100) : 0, in: n ? Math.round(i / n * 100) : 0 }; };
 const res = t => [...(t.results || [])].sort((a, b) => a.date.localeCompare(b.date));
 const resTxt = (t, r) => !r ? 'Noch kein Wert' : t.kind === 'zones' ? `${zt(t, r).ziel} % im Ziel, ${zt(t, r).in} % im Feld` : t.metrics.map((m, i) => r.v?.[i] != null ? `${m.name}: ${val(r.v[i])}` : '').filter(Boolean).join(', ');
-function vTests() { return `<p class="sub" style="margin:0 4px 12px">Nicht schätzen, messen. Alle vier Wochen reicht.</p><div class="card">${tests().map(t => `<button class="row chev" style="--inset:16px" onclick="openS(()=>shTest('${t.id}'))"><span class="g"><span class="t" style="display:block">${esc(t.name)}</span><span class="s">${esc(resTxt(t, res(t).slice(-1)[0]))}</span></span></button>`).join('')}</div>`; }
+function vTests() { return vBase() + `<p class="sub" style="margin:0 4px 12px">Nicht schätzen, messen. Alle vier Wochen reicht.</p><div class="card">${tests().map(t => `<button class="row chev" style="--inset:16px" onclick="openS(()=>shTest('${t.id}'))"><span class="g"><span class="t" style="display:block">${esc(t.name)}</span><span class="s">${esc(resTxt(t, res(t).slice(-1)[0]))}</span></span></button>`).join('')}</div>`; }
 function shTest(id) {
   const t = tests().find(x => x.id === id); if (!t) return null; const r = res(t).reverse();
   return { title: 'Test', html: `<h1>${esc(t.name)}</h1><div class="stack" style="margin-top:12px">${t.protocol?.length ? `<div class="card"><ul class="rules">${t.protocol.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
@@ -498,12 +532,12 @@ function saveLive() { const t = tests().find(x => x.id === live.id); let p = 0; 
 const analyses = () => { let c = []; try { c = JSON.parse(raw.analysesJson || '[]'); } catch (e) { } return [...c, ...(PLAN.analyses || [])].sort((a, b) => b.date.localeCompare(a.date)); };
 function vVideo() {
   const v = raw.videos || [];
-  return `<div class="card">${analyses().map(a => `<button class="row chev" style="--inset:16px" onclick="openS(()=>shAna('${esc(a.id)}'))"><span class="g"><span class="t" style="display:block">${esc(a.title)}</span><span class="s">Analyse, ${short(a.date)}</span></span></button>`).join('') || '<p class="empty">Noch keine Analyse.</p>'}</div>
+  return `<button class="btn" style="margin-bottom:12px" onclick="openS(shFilm)">Video analysieren</button><div class="card">${analyses().map(a => `<button class="row chev" style="--inset:16px" onclick="openS(()=>shAna('${esc(a.id)}'))"><span class="g"><span class="t" style="display:block">${esc(a.title)}</span><span class="s">Analyse, ${short(a.date)}</span></span></button>`).join('') || '<p class="empty">Noch keine Analyse.</p>'}</div>
     <h2>Meine Videos</h2><div class="stack"><button class="btn soft" onclick="addVideo()">Video-Link hinzufügen</button>${v.length ? `<div class="card">${v.map(x => `<div class="row" style="--inset:16px"><a class="g" style="color:inherit;text-decoration:none" href="${/^https?:/.test(x.url) ? esc(x.url) : '#'}" target="_blank" rel="noopener"><span class="t" style="display:block">${esc(x.note || 'Video')}</span><span class="s">${short(x.date)}</span></a><button class="small" style="min-height:40px;color:var(--red)" onclick="if(confirm('Link löschen?')){saveMain({videos:raw.videos.filter(y=>y.id!=='${x.id}')});render()}">Löschen</button></div>`).join('')}</div>` : ''}
-    <p class="small" style="padding:0 4px">Für eine Analyse schickst du das Video direkt im Claude-Chat. Das Ergebnis erscheint dann hier.</p></div>`;
+    </div>`;
 }
 function addVideo() { const url = (prompt('Link, zum Beispiel aus Fotos, Teilen, iCloud-Link kopieren') || '').trim(); if (!url) return; if (!/^https?:\/\//.test(url)) return toast('Das ist kein Link'); saveMain({ videos: [{ id: nid('v'), date: today(), url, note: prompt('Was sieht man?') || '' }, ...(raw.videos || [])] }); render(); }
-function shAna(id) { const a = analyses().find(x => x.id === id); if (!a) return null; return { title: 'Analyse', html: `<h1>${esc(a.title)}</h1><p class="sub" style="margin:0 4px 14px">${nice(a.date)}${a.view ? `, ${esc(a.view)}` : ''}</p><div class="stack">${PLAN.photos?.[a.img] ? `<div class="card"><img src="${PLAN.photos[a.img]}" alt="Vier Phasen: Start, Toss, Laden, Treffpunkt" style="width:100%;display:block" onerror="this.remove()"></div>` : ''}</div><h2>Das ist gut</h2><div class="card"><ul class="rules">${(a.good || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><h2>Das bringt am meisten</h2><div class="card">${(a.fix || []).map((f, i) => { const [t, d, e] = Array.isArray(f) ? f : [f.t, f.d, f.e]; return `<div class="row" style="--inset:44px;align-items:flex-start"><b class="num">${i + 1}</b><div class="g"><div class="t">${esc(t)}</div><div class="s">${esc(d)}</div>${EX[e] ? `<button class="link" onclick="openS(()=>shEx('${e}'))">Übung: ${esc(EX[e].name)}</button>` : ''}</div></div>`; }).join('')}</div>${a.next ? `<h2>Nächster Schritt</h2><div class="card pad">${esc(a.next)}</div>` : ''}` }; }
+function shAna(id) { const a = analyses().find(x => x.id === id); if (!a) return null; return { title: 'Analyse', html: `<h1>${esc(a.title)}</h1><p class="sub" style="margin:0 4px 14px">${nice(a.date)}${a.view ? `, ${esc(a.view)}` : ''}</p><div class="stack">${PLAN.photos?.[a.img] || photos[a.img]?.img ? `<div class="card"><img src="${PLAN.photos?.[a.img] || photos[a.img].img}" alt="Bilder aus dem Video, der Reihe nach" style="width:100%;display:block" onerror="this.remove()"></div>` : ''}</div><h2>Das ist gut</h2><div class="card"><ul class="rules">${(a.good || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><h2>Das bringt am meisten</h2><div class="card">${(a.fix || []).map((f, i) => { const [t, d, e] = Array.isArray(f) ? f : [f.t, f.d, f.e]; return `<div class="row" style="--inset:44px;align-items:flex-start"><b class="num">${i + 1}</b><div class="g"><div class="t">${esc(t)}</div><div class="s">${esc(d)}</div>${EX[e] ? `<button class="link" onclick="openS(()=>shEx('${e}'))">Übung: ${esc(EX[e].name)}</button>` : ''}</div></div>`; }).join('')}</div>${a.next ? `<h2>Nächster Schritt</h2><div class="card pad">${esc(a.next)}</div>` : ''}` }; }
 
 // ---------- Coach ----------
 let coachUnsub = null, pushT = null; const ok = () => ready.main && ready.m && PLAN;
@@ -521,7 +555,7 @@ function snap() {
   const T = today(), days = {}, from = addD(T, -21); for (let n = -7; n <= 10; n++) { const d = addD(T, n); days[d] = items(d).map(it => { const s = info(it, d); return { i: it.i, t: it.t, s: it.s, title: s.n, k: s.k, dur: s.d, ...(it.n ? { n: it.n } : {}), done: !!LOGS[it.i]?.done, ...(it.x || tplX(it.s) ? { x: s.x.map(x => x.e) } : {}) }; }); }
   const well = {}; for (let n = -14; n <= 0; n++) { const d = addD(T, n), w = months[d.slice(0, 7)]?.well?.[d]; if (w) well[d] = w; }
   const catalog = { sessions: Object.fromEntries(Object.entries(PLAN.sessions).map(([id, s]) => [id, `${s.n} (${KIND[s.k]}, ${s.d} min)`])), exercises: Object.fromEntries(Object.values(EX).map(e => [e.id, e.name])) };
-  return { v: 2, catalog, player: PLAN.player, goal: PLAN.goal, generated: new Date().toISOString(), today: T, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, phase: phaseOf(T) || null, days, logs: allLogs().filter(l => l.date >= from), wellness: well, matches: Object.values(PLAN.matches).filter(m => m.date >= T).slice(0, 5), gameplans: { A: gp('A'), B: gp('B'), C: gp('C') }, scout: raw.scout || {}, utr: utrs(), year: stats(YEAR() + '-01-01', T),
+  return { v: 2, catalog, player: PLAN.player, goal: PLAN.goal, generated: new Date().toISOString(), today: T, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, phase: phaseOf(T) || null, days, logs: allLogs().filter(l => l.date >= from), wellness: well, health: Object.fromEntries(Array.from({ length: 21 }, (_, n) => addD(T, -n)).map(d => [d, hpOf(d)]).filter(x => x[1])), values: Object.fromEntries((PLAN.base || []).map(b => [b.n + (b.u ? ` (${b.u})` : ''), baseOf(b).slice(-3).map(x => `${x.date}: ${x.v}`)])), focusTools: (raw.mind || []).slice(-12), matches: Object.values(PLAN.matches).filter(m => m.date >= T).slice(0, 5), gameplans: { A: gp('A'), B: gp('B'), C: gp('C') }, scout: raw.scout || {}, utr: utrs(), year: stats(YEAR() + '-01-01', T),
     learnings: learnings().map(({ id, text, cat, n, pinned, date, box }) => ({ id, text, cat, n: n || 1, pinned: !!pinned, date, box: box ?? null })), rules: Object.fromEntries(CATS.map(c => [c.k, rulesOf(c.k)])), checklist: (raw.checklist || []).map(c => c.text),
     tests: tests().map(t => ({ name: t.name, last: res(t).slice(-3).map(r => ({ date: r.date, text: resTxt(t, r) })) })), analyses: analyses().slice(0, 3).map(a => ({ id: a.id, date: a.date, title: a.title })), notesToCoach: (raw.coachNotes || []).slice(0, 15), applied: (raw.coachApplied || []).slice(-5) };
 }
@@ -539,6 +573,7 @@ function applyCoach(out) {
       case 'setDay': { if (!isD(a.date) || a.date < T || !Array.isArray(a.items)) break; const old = get(a.date), neu = a.items.map(o => { const e = old.find(x => x.i === o.i || (!o.i && x.s === o.s)); const g = good({ ...(e || {}), ...o }); if (g && e) { g.i = e.i; for (const k of ['m', 'md', 'x', 'n', 'o']) if (!(k in g) && e[k]) g[k] = e[k]; } return g; }).filter(Boolean), keep = old.filter(x => (LOGS[x.i]?.done || x.s === 'match') && !neu.some(y => y.i === x.i)); if (neu.length || !a.items.length) D[a.date] = [...neu, ...keep]; break; }
       case 'addItem': { const g = isD(a.date) && a.date >= T && good(a); if (g) get(a.date).push(g); break; }
       case 'removeItem': if (isD(a.date) && !LOGS[a.i]?.done) D[a.date] = get(a.date).filter(x => x.i !== a.i); break;
+      case 'setExercises': { const it = isD(a.date) && a.date >= T && !LOGS[a.i]?.done && get(a.date).find(x => x.i === a.i), x = (a.x || []).filter(e => EX[e]).map(e => ({ e })); if (it && x.length) it.x = x; break; }
       case 'moveItem': { const it = get(a.date).find(x => x.i === a.i); if (!it || LOGS[a.i]?.done || !isD(a.to) || a.to < T) break; if (/^\d\d:\d\d$/.test(a.t)) it.t = a.t; if (it.s === 'match' && !it.m && !it.md) it.md = a.date; if (a.to !== a.date) { D[a.date] = D[a.date].filter(x => x !== it); get(a.to).push(it); } break; }
       case 'log': { if (!isD(a.date)) break; const id = a.i || nid('log'), old = LOGS[id], it = find(a.date, id), s = it ? info(it, a.date) : {}, e = {}; for (const k of ['did', 'good', 'bad', 'next']) if (a[k] && !old?.[k]) e[k] = String(a[k]); const ym = (old?.ym || a.date.slice(0, 7)); ((M[ym] = M[ym] || {}).logs = M[ym].logs || {})[id] = { ...(old ? strip(old) : { date: a.date, t: it?.t || '', sid: it?.s || '', k: a.k || s.k || 'other', title: a.title || s.n || 'Einheit', dur: +a.dur || s.d || 0 }), done: true, ...(+a.rpe && !old?.rpe ? { rpe: +a.rpe } : {}), ...e, ...(a.m ? { m: { ...a.m, ...(old?.m || {}) } } : {}), at: new Date().toISOString() }; break; }
       case 'addExercise': if (/^[a-z0-9_]{3,40}$/.test(a.id) && !EX[a.id] && a.name) { const e = { name: a.name, group: PLAN.groups[a.group] ? a.group : 'power', scheme: a.scheme || '', cue: a.cue || '', ...(a.src ? { src: a.src } : {}), ...(a.yt ? { yt: a.yt } : {}), own: true }; EX[a.id] = { id: a.id, ...e }; X.push([a.id, e]); } break;
@@ -547,34 +582,35 @@ function applyCoach(out) {
     }
   } catch (e) { console.warn('Coach-Aktion übersprungen', a, e); }
   for (const d in D) { const ym = d.slice(0, 7); ((M[ym] = M[ym] || {}).days = M[ym].days || {})[d] = JSON.stringify(D[d].sort((x, y) => x.t.localeCompare(y.t))); }
-  Object.assign(F, { learnings: L, coachApplied: [...applied, out.id].slice(-30), coachMsgs: [{ id: out.id, date: isD(out.date) ? out.date : T, message: String(out.message || ''), focus: String(out.focus || '') }, ...(raw.coachMsgs || []).filter(m => m.id !== out.id)].slice(0, 14), updatedAt: new Date().toISOString() });
+  Object.assign(F, { learnings: L, coachApplied: [...applied, out.id].slice(-30), ...(out.quiet ? {} : { coachMsgs: [{ id: out.id, date: isD(out.date) ? out.date : T, message: String(out.message || ''), focus: String(out.focus || '') }, ...(raw.coachMsgs || []).filter(m => m.id !== out.id)].slice(0, 14) }), updatedAt: new Date().toISOString() });
   const b = db.batch(); b.set(root, clone(F), { merge: true }); for (const ym in M) b.set(root.collection('m').doc(ym), clone(M[ym]), { merge: true }); X.forEach(([id, e]) => b.set(root.collection('ex').doc(id), e, { merge: true }));
   for (const k in F) isObj(F[k]) && isObj(raw[k]) ? merge(raw[k], F[k]) : raw[k] = F[k]; for (const ym in M) merge(months[ym] = months[ym] || {}, clone(M[ym])); index();
-  b.commit().then(() => coachPush(true)).catch(fail); refresh(); toast('Dein Coach-Team hat geschrieben');
+  b.commit().then(() => coachPush(true)).catch(fail); refresh(); toast(out.quiet || 'Dein Trainerteam hat geschrieben');
 }
 const strip = ({ id, ym, ...l }) => l;
 
 // ---------- Einstellungen ----------
 function shSettings() {
   const u = auth?.currentUser, h = CFG.host || location.host;
-  return { title: 'Einstellungen', html: `<div class="card"><button class="row chev" style="--inset:16px" onclick="openS(shCoach)"><span class="g">Coach-Team</span></button><a class="row chev" style="--inset:16px;color:inherit;text-decoration:none" href="webcal://${h}/training.ics"><span class="g">Apple Kalender abonnieren</span></a></div>
+  return { title: 'Einstellungen', html: `<div class="card"><button class="row chev" style="--inset:16px" onclick="openS(shCoach)"><span class="g">Nachrichten vom Trainerteam</span></button><button class="row chev" style="--inset:16px" onclick="openS(shHealth)"><span class="g">Apple Health</span><span class="s">${raw.healthCode ? 'An' : 'Aus'}</span></button><a class="row chev" style="--inset:16px;color:inherit;text-decoration:none" href="webcal://${h}/training.ics"><span class="g">Apple Kalender abonnieren</span></a></div>
     <p class="small" style="padding:8px 4px">Der Kalender zeigt den Grundplan. Was du in der App verschiebst, steht nur in der App.</p>
-    <h2>Coach-Verbindung</h2><div class="stack">${raw.coachToken ? '<div class="card pad">Verbunden</div><button class="btn red" onclick="coachOff()">Trennen</button>' : '<input id="cc" placeholder="40-stelliger Code" aria-label="Coach-Code" autocapitalize="off" autocomplete="off"><button class="btn" onclick="coachOn()">Verbinden</button>'}</div>
+    <h2>Claude</h2>${aiSet()}
+    <h2>Täglicher Check</h2><div class="stack">${raw.coachToken ? '<div class="card pad">Verbunden</div><button class="btn red" onclick="coachOff()">Trennen</button>' : '<input id="cc" placeholder="40-stelliger Code" aria-label="Coach-Code" autocapitalize="off" autocomplete="off"><button class="btn" onclick="coachOn()">Verbinden</button>'}</div>
     <h2>Apple Notizen</h2><div class="card pad sub">Dein Kurzbefehl funktioniert wie bisher. Er öffnet https://${h}/#inbox= mit deinem Text, und die Zeilen werden als Merksätze einsortiert.</div>
     <h2>Daten</h2><div class="stack"><button class="btn soft" onclick="backup()">Backup herunterladen</button><label class="btn soft" style="font-size:17px;color:var(--ink);margin:0;cursor:pointer">Backup ergänzen<input type="file" accept="application/json" hidden onchange="restore(this)"></label></div>
-    <h2>Konto</h2><div class="stack"><p class="sub" style="padding:0 4px">${esc(u?.email || '')}</p><button class="btn red" onclick="if(confirm('Wirklich abmelden?'))auth.signOut()">Abmelden</button></div>` };
+    <h2>Konto</h2><div class="stack"><p class="sub" style="padding:0 4px">${esc(u?.email || '')}</p><button class="btn red" onclick="if(confirm('Wirklich abmelden? Der Claude-Schlüssel wird von diesem Gerät gelöscht.')){ls('mm_key',null);ls('mm_talk',null);talk=[];conv=[];auth.signOut()}">Abmelden</button></div>` };
 }
 function coachOn() { const v = $('cc').value.trim().toLowerCase(); if (!/^[a-f0-9]{40}$/.test(v)) return toast('Der Code hat 40 Zeichen'); saveMain({ coachToken: v }); coachStart(); drawSheets(); toast('Verbunden'); }
 function coachOff() { if (!confirm('Verbindung trennen?')) return; coachUnsub?.(); coachUnsub = null; saveMain({ planKey: raw.planKey || raw.coachToken, coachToken: null }); drawSheets(); }
-function backup() { const u = URL.createObjectURL(new Blob([JSON.stringify({ ...raw, coachToken: undefined, months, ex: photos, exportedAt: new Date().toISOString() }, null, 1)], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = `matchmind-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+function backup() { const u = URL.createObjectURL(new Blob([JSON.stringify({ ...raw, coachToken: undefined, healthCode: undefined, planKey: undefined, months, ex: photos, exportedAt: new Date().toISOString() }, null, 1)], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = `matchmind-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 // Ergänzt nur, was fehlt. Überschreibt nichts.
 async function restore(el) {
   try {
     const x = JSON.parse(await el.files[0].text()), f = {}, b = db.batch();
     for (const k of ['learnings', 'tests', 'videos', 'checklist', 'journal', 'notizen', 'trainingseinheiten', 'matches', 'sessions']) if (Array.isArray(x[k])) { const cur = raw[k] || [], ids = new Set(cur.map(y => y.id)), keys = new Set(cur.map(y => y.key).filter(Boolean)), add = x[k].filter(y => y.id ? !ids.has(y.id) && !keys.has(y.key) : !cur.length); if (add.length) f[k] = [...cur, ...add]; }
-    for (const k of ['planLog', 'customSlots', 'scout', 'gp', 'rules2', 'tpl']) if (isObj(x[k])) f[k] = { ...x[k], ...(raw[k] || {}) }; if (x.utr && !raw.utr) f.utr = x.utr;
+    for (const k of ['planLog', 'customSlots', 'scout', 'gp', 'rules2', 'tpl', 'base']) if (isObj(x[k])) f[k] = { ...x[k], ...(raw[k] || {}) }; if (x.utr && !raw.utr) f.utr = x.utr; if (x.mind && !raw.mind) f.mind = x.mind; if (x.analysesJson && !raw.analysesJson) f.analysesJson = x.analysesJson;
     b.set(root, { ...f, updatedAt: new Date().toISOString() }, { merge: true });
-    for (const ym in x.months || {}) { const m = {}; for (const p of ['days', 'logs', 'well']) for (const id in x.months[ym][p] || {}) if (months[ym]?.[p]?.[id] == null && x.months[ym][p][id] != null) (m[p] = m[p] || {})[id] = x.months[ym][p][id]; if (Object.keys(m).length) b.set(root.collection('m').doc(ym), m, { merge: true }); }
+    for (const ym in x.months || {}) { const m = {}; for (const p of ['days', 'logs', 'well', 'hp']) for (const id in x.months[ym][p] || {}) if (months[ym]?.[p]?.[id] == null && x.months[ym][p][id] != null) (m[p] = m[p] || {})[id] = x.months[ym][p][id]; if (Object.keys(m).length) b.set(root.collection('m').doc(ym), m, { merge: true }); }
     for (const id in x.ex || {}) if (!photos[id]) b.set(root.collection('ex').doc(id), x.ex[id], { merge: true });
     await b.commit(); toast('Backup ergänzt');
   } catch (e) { console.error(e); toast('Diese Datei konnte nicht gelesen werden'); }
@@ -585,7 +621,7 @@ let inbox = null;
 if (location.hash.startsWith('#inbox=')) { try { inbox = decodeURIComponent(location.hash.slice(7)); } catch (e) { inbox = location.hash.slice(7); } try { sessionStorage.setItem('mm_inbox', inbox); } catch (e) { } history.replaceState(null, '', location.pathname); } else try { inbox = sessionStorage.getItem('mm_inbox'); } catch (e) { }
 let setup = false;
 function onReady() {
-  if (!ok()) return; coachStart(); coachPull();
+  if (!ok()) return; coachStart(); healthStart(); coachPull();
   if (setup) return; setup = true; const f = {};
   if (!raw.curatedV2) {
     const L = clone(learnings()), fresh = [], old = raw.rules || {}, add = (text, cat, source) => { const h = findSimilar(text, cat, fresh.concat(L)); if (h) h.n = (h.n || 1) + 1; else fresh.push({ id: nid('l'), text, cat, date: today(), source, key: normKey(text), n: 1 }); };
@@ -627,7 +663,7 @@ let unsubs = [];
   if (typeof firebase === 'undefined' || !CFG.firebase?.projectId) { $('login').hidden = false; msg('Keine Verbindung. Bitte neu laden.'); return; }
   firebase.initializeApp(CFG.firebase); db = firebase.firestore(); db.enablePersistence({ synchronizeTabs: true }).catch(() => { }); auth = firebase.auth(); auth.getRedirectResult().catch(aerr); loadPlan();
   auth.onAuthStateChanged(u => {
-    unsubs.forEach(f => f()); unsubs = []; coachUnsub?.(); coachUnsub = null; ready = { main: false, m: false }; setup = false; raw = {}; months = {}; photos = {}; sheets = []; drawSheets(); $('login').hidden = !!u; if (!u) return;
+    unsubs.forEach(f => f()); unsubs = []; coachUnsub?.(); coachUnsub = null; hpUnsub?.(); hpUnsub = null; ready = { main: false, m: false }; setup = false; raw = {}; months = {}; photos = {}; sheets = []; drawSheets(); $('login').hidden = !!u; if (!u) return;
     root = db.collection('journals').doc(u.uid); const bad = e => { console.error('Sync', e); if (e.code === 'permission-denied') toast('Bitte auch die Firestore-Regeln deployen'); };
     unsubs.push(root.onSnapshot({ includeMetadataChanges: true }, s => { raw = s.exists ? s.data() : {}; if (!s.metadata.fromCache) ready.main = true; index(); refresh(); onReady(); unlock(); }, bad),
       root.collection('m').onSnapshot({ includeMetadataChanges: true }, s => { months = {}; s.docs.forEach(d => months[d.id] = d.data()); if (!s.metadata.fromCache) ready.m = true; index(); refresh(); onReady(); }, bad),

@@ -4,6 +4,7 @@ import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { EXERCISES, GROUPS, AREAS } from '../data/exercises.mjs';
+import { BASE } from '../data/base.mjs';
 
 const P = (...a) => join(dirname(fileURLToPath(import.meta.url)), '..', ...a);
 const own = existsSync(P('config.json'));
@@ -20,7 +21,8 @@ const legacy = existsSync(join(DIR, 'legacy.json')) ? JSON.parse(readFileSync(jo
 const S = { ...SESSIONS };
 for (const e of EXERCISES) if (pr.CUES?.[e.id]) e.cue = pr.CUES[e.id];
 for (const l of [...MENTAL, ...MENTAL_SPECIAL]) S[l.id] = l;
-const exIds = new Set(EXERCISES.map(e => e.id));
+const exIds = new Set(EXERCISES.map(e => e.id)), PROG = pr.PROG || {}, step = {}, obj = x => Array.isArray(x) ? { e: x[0], ...(x[1] ? { t: x[1] } : {}), ...(x[2] ? { h: x[2] } : {}) } : { e: x };
+for (const [k, l] of Object.entries(PROG)) for (const v of l) for (const x of v.x) if (!S[k] || !exIds.has(obj(x).e)) throw new Error(`PROG ${k}: ${obj(x).e}`);
 for (const [k, s] of Object.entries(S)) for (const x of s.x || []) { const id = Array.isArray(x) ? x[0] : x; if (!exIds.has(id)) throw new Error(`Unbekannte Übung ${id} in ${k}`); }
 
 // ---------- Kalender bauen ----------
@@ -42,14 +44,15 @@ for (const ph of pr.PHASES) for (let d = ph.from; d <= ph.to; d = add(d, 1)) {
   if (!mental) mental = wd(d) === 0 ? 'me_review' : MENTAL[lesson++ % MENTAL.length].id;
   items.push([m.mental, mental]);
   const seen = {};
-  days[d] = items.map(([t, s, o]) => { if (s !== 'match' && !S[s]) throw new Error('Unbekannte Einheit ' + s); seen[s] = (seen[s] || 0) + 1; return { i: `${d}_${s}${seen[s] > 1 ? seen[s] : ''}`, t, s, ...(o || {}) }; }).sort((a, b) => a.t.localeCompare(b.t));
+  days[d] = items.map(([t, s, o]) => { if (s !== 'match' && !S[s]) throw new Error('Unbekannte Einheit ' + s); seen[s] = (seen[s] || 0) + 1; return { i: `${d}_${s}${seen[s] > 1 ? seen[s] : ''}`, t, s, ...(o || {}), ...(PROG[s] ? { o: (v => ({ cue: v.cue, x: v.x.map(obj) }))(PROG[s][(step[s] = (step[s] ?? -1) + 1) % PROG[s].length]) } : {}) }; }).sort((a, b) => a.t.localeCompare(b.t));
 }
 const mob = existsSync(join(DIR, 'img'));
 const photos = mob ? Object.fromEntries(readdirSync(join(DIR, 'img')).filter(f => f.endsWith('.webp')).map(f => [f.slice(0, -5), 'data:image/webp;base64,' + readFileSync(join(DIR, 'img', f)).toString('base64')])) : {};
 const ex = EXERCISES.map(e => { const { mob: b, ...r } = e; return b && mob ? { ...r, mob: b } : r; });
 const learn = Object.entries(LEARNINGS).flatMap(([cat, l]) => l.map(text => ({ cat, text })));
 const out = { v: 10, built: new Date().toISOString(), player: pr.PLAYER, goal: pr.GOAL, phases: pr.PHASES, days, matches, sessions: S, exercises: ex, groups: GROUPS, areas: AREAS,
-  late: pr.LATE || null, gameplans: pr.GAMEPLANS, rules: pr.RULES, analyses: pr.ANALYSES || [], seedlogs: pr.SEEDLOGS || [], seedpr: pr.SEEDPR || [], learn, legacy, photos };
+  late: pr.LATE || null, gameplans: pr.GAMEPLANS, rules: pr.RULES, analyses: pr.ANALYSES || [], seedlogs: pr.SEEDLOGS || [], seedpr: pr.SEEDPR || [], learn, legacy, photos,
+  base: BASE.map(([id, n, u, better, why, how]) => ({ id, n, u, better, why, how, ...(pr.BASE_SEED?.[id] ? { seed: pr.BASE_SEED[id] } : {}) })), fuel: pr.FUEL || null };
 // Mit eigenem Coach-Code wird der Plan verschlüsselt ausgeliefert (AES-256-GCM). Lesen kann ihn nur, wer angemeldet ist und den Code hat.
 const code = /^[a-f0-9]{40}$/.test(cfg.coachCode || '') ? cfg.coachCode : null;
 rmSync(P('public', 'plan.enc'), { force: true });
@@ -67,9 +70,9 @@ const end = (t, m) => { const [h, mm] = t.split(':').map(Number), x = Math.min(h
 const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MatchMind//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:MatchMind', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
 let ev = 0;
 for (const [d, list] of Object.entries(days)) for (const it of list) {
-  const m = it.s === 'match' ? matches[d] : null, s = m ? { n: `Match gegen ${m.opp}${m.conf ? ' (HCAC)' : ''}`, cue: m.loc + (m.time ? '' : ' · Uhrzeit offen'), d: 180 } : { ...S[it.s], ...(it.n ? { n: it.n } : {}), ...(it.d ? { d: it.d } : {}) };
+  const m = it.s === 'match' ? matches[d] : null, s = m ? { n: `Match gegen ${m.opp}${m.conf ? ' (HCAC)' : ''}`, cue: m.loc + (m.time ? '' : ' · Uhrzeit offen'), d: 180 } : { ...S[it.s], ...(it.o || {}), ...(it.n ? { n: it.n } : {}), ...(it.d ? { d: it.d } : {}) };
   if (!s.d) continue; ev++;
-  const body = [s.cue, '', ...(s.x || []).map(x => { const [id, sc] = Array.isArray(x) ? x : [x]; const e = exName[id]; return `${e.name}: ${sc || e.scheme}`; }), ...(s.s || []).map(x => `${x[0]} min ${x[1]}`), '', APP].join('\n');
+  const body = [s.cue, '', ...(s.x || []).map(x => { const { e: id, t: sc } = x.e ? x : obj(x), e = exName[id]; return `${e.name}: ${sc || e.scheme}`; }), ...(s.s || []).map(x => `${x[0]} min ${x[1]}`), '', APP].join('\n');
   L.push('BEGIN:VEVENT', `UID:${it.i}@${fb.projectId}`, `DTSTAMP:${stamp}`, `DTSTART:${d.replace(/-/g, '')}T${it.t.replace(':', '')}00`, `DTEND:${d.replace(/-/g, '')}T${end(it.t, s.d)}00`, `SUMMARY:${esc(s.n)}`, `DESCRIPTION:${esc(body)}`, 'END:VEVENT');
 }
 L.push('END:VCALENDAR');

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0
+- Heute: der Tag als Ballwechsel, jede Einheit ist ein Aufsprung
+- Trainerteam: Gespräch mit Claude direkt in der App (eigener API-Schlüssel, bleibt auf dem Gerät). Änderungen nur nach Zustimmung
+- Videoanalyse in der App: Treffpunkt einstellen, 12 Bilder, Ergebnis wird gespeichert
+- Apple Health über einen iPhone-Kurzbefehl: Schlaf, HRV, Ruhepuls
+- Fokus-Übungen: Zwischen den Punkten, Reaktion, Atem zählen, Runterkommen
+- Werte, die das Team braucht, mit Verlauf. Stunden pro Woche
+- Mehr Übungen, Einheiten mit Steigerung (`PROG` im Profil), Seite für Essen (`FUEL`)
+
 ## 2.0.0
 - Neue Oberfläche: Heute, Plan, Spielbuch, Fortschritt. Hell und dunkel.
 - Einheiten und Übungen frei verschieben, tauschen, ergänzen
