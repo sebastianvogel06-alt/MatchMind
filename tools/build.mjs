@@ -46,11 +46,11 @@ for (const ph of pr.PHASES) for (let d = ph.from; d <= ph.to; d = add(d, 1)) {
   const seen = {};
   days[d] = items.map(([t, s, o]) => { if (s !== 'match' && !S[s]) throw new Error('Unbekannte Einheit ' + s); seen[s] = (seen[s] || 0) + 1; return { i: `${d}_${s}${seen[s] > 1 ? seen[s] : ''}`, t, s, ...(o || {}), ...(PROG[s] ? { o: (v => ({ cue: v.cue, x: v.x.map(obj) }))(PROG[s][(step[s] = (step[s] ?? -1) + 1) % PROG[s].length]) } : {}) }; }).sort((a, b) => a.t.localeCompare(b.t));
 }
-// Videoaufträge: jede Woche einer, abwechselnd Aufschlag und Match
+// Videoaufträge: jede Woche einer, meistens Aufschlag, jede FILM.match-te Woche ein Match
 if (pr.FILM) for (let w = pr.FILM.from, n = 0; days[w]; w = add(w, 7), n++) {
   const wk = Array.from({ length: 7 }, (_, k) => add(w, k)).flatMap(d => (days[d] || []).map(it => ({ d, it })));
-  const hit = n % 2 ? wk.find(x => x.it.s === 'match' && /zuhause/.test(matches[x.d].loc)) || wk.find(x => x.it.s === 'matchplay') || wk.find(x => x.it.s === 'match') : wk.find(x => /^serve_(a|b)/.test(x.it.s));
-  if (hit) hit.it.f = n % 2 ? 'match' : 'serve';
+  const big = n % (pr.FILM.match || 2) === (pr.FILM.match || 2) - 1, hit = big ? wk.find(x => x.it.s === 'match' && /zuhause/.test(matches[x.d].loc)) || wk.find(x => x.it.s === 'matchplay') || wk.find(x => x.it.s === 'match') : wk.find(x => /^serve_(a|b)/.test(x.it.s));
+  if (hit) hit.it.f = big ? 'match' : 'serve';
 }
 const mob = existsSync(join(DIR, 'img'));
 const photos = mob ? Object.fromEntries(readdirSync(join(DIR, 'img')).filter(f => f.endsWith('.webp')).map(f => [f.slice(0, -5), 'data:image/webp;base64,' + readFileSync(join(DIR, 'img', f)).toString('base64')])) : {};

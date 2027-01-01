@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.1
+- Tagebuch: Note von 1 bis 5 und Ankreuzen, was gut und was nicht gut war. Was zweimal hakt, kommt in die nächsten Schritte
+- `FILM.match` legt fest, jede wievielte Woche ein Match gefilmt wird
+
 ## 2.3.0
 - Kein eigener Übungen-Tab mehr. Übungen wählst du dort, wo du eine Einheit änderst
 - SwingVision-Export (Excel oder CSV) laden, mit Vergleich zum letzten Mal

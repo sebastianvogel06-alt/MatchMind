@@ -21,7 +21,10 @@ function slotFor(e) { let any = null; for (let n = 1; n <= 21; n++) { const d = 
 function nextSteps() {
   const out = [], add = (t, why, id) => { const e = EX[id]; if (!e || out.length >= 3 || out.some(o => o.e.id === id)) return; out.push({ t, why, e, at: slotFor(e) }); };
   const pickEx = (g, text) => { const q = toks(text); return Object.values(EX).filter(e => e.group === g && !out.some(o => o.e.id === e.id)).map(e => [e, [...toks(e.name + ' ' + e.cue)].filter(x => q.has(x)).length]).sort((a, b) => b[1] - a[1])[0]?.[0].id; };
-  (analyses()[0]?.fix || []).slice(0, 2).forEach(f => { const [t, , e] = Array.isArray(f) ? f : [f.t, f.d, f.e]; add(t, 'Aus deinem letzten Video', e); });
+  const vid = (a, b) => (analyses()[0]?.fix || []).slice(a, b).forEach(f => { const [t, , e] = Array.isArray(f) ? f : [f.t, f.d, f.e]; add(t, 'Aus deinem letzten Video', e); });
+  vid(0, 1);
+  TEN.forEach(([k, n]) => { const c = allLogs().filter(l => l.date >= addD(today(), -14) && l.tags?.[k] === -1).length; if (c > 1 && CATG[k]) add(n, `${c} Mal nicht gut in zwei Wochen`, pickEx(CATG[k], n)); });
+  vid(1, 2);
   allLogs().filter(l => l.bad && l.date >= addD(today(), -30)).forEach(l => l.bad.split(/[.\n]+/).map(s => s.trim()).filter(s => s.length > 6).forEach(s => { const c = classify(s); if (CATG[c]) add(s, `Tagebuch, ${short(l.date)}`, pickEx(CATG[c], s)); }));
   const df = (PLAN.base || []).find(b => b.id === 'df'), v = df && baseOf(df).slice(-1)[0]; if (v?.v > 4) add('Weniger Doppelfehler', `Zuletzt ${val(v.v)} pro Match`, pickEx('serve', 'zweiter Aufschlag Kick sicher Druck'));
   return out;
