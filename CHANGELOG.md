@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2.2.1
+- Videoanalyse mit Messwerten, Vergleich zur letzten Analyse und großer Bildansicht. Neues Werkzeug `tools/gelenke.py`
 - Die Sprechblase öffnet am Handy direkt die Claude-App statt den Browser
 - Fehlende Werte lassen sich überspringen und kommen nach vier Wochen wieder
 

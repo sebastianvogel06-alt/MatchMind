@@ -31,7 +31,8 @@ Einmal am Tag liest du die Daten aus MatchMind, wertest sie aus und schreibst ei
    {"type":"log","date","i"?,"title","k","did","good","bad","next"} (nur für etwas, das der Spieler dir geschrieben hat)
    {"type":"mergeLearnings","keep","remove":[],"text"} · {"type":"editLearning","id","text","cat","pinned"} · {"type":"addLearning","text","cat"} · {"type":"setRules","cat","rules":[]}
    {"type":"setGameplan","k":"A","n","when","r":[]} · {"type":"addExercise","id","name","group","scheme","cue"}
-   {"type":"addAnalysis","analysis":{"id","title","view","good":["…"],"fix":[["Was","Was man sieht und wie es besser geht","übung"]],"next"}}
+   {"type":"addAnalysis","analysis":{"id","title","view","good":["…"],"fix":[["Was","Was man sieht und wie es besser geht","übung"]],"next","m"?:[["Name",Zahl,"Einheit","Ziel","low|high"]],"pic"?:"data:image/jpeg;base64,…"}}
+   m nur mit echten Messwerten aus tools/gelenke.py, gleiche Namen wie in der letzten Analyse ergeben den Vergleich.
    cat: serve, return, vorhand, rueckhand, netz, footwork, taktik, mental, reset, fitness, recovery, equipment, allgemein
 8. python3 coach_io.py put {{CODE}} out.json
 9. Antworte am Ende nur mit focus und message. Keine Rückfragen, keine anderen Dateien ändern, nichts committen.
