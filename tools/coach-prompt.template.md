@@ -12,6 +12,7 @@ Einmal am Tag liest du die Daten aus MatchMind, wertest sie aus und schreibst ei
    - Neu: health (Schlaf in h, HRV in ms, Ruhepuls; immer mit dem eigenen Durchschnitt vergleichen, nie einzelne Werte dramatisieren), values (Bestwerte, fehlen welche, höchstens einmal pro Woche um einen bitten), focusTools (Fokus-Übungen), in logs: aim = Ziel der Einheit, foc = Fokus 1 bis 5.
    - improvements (gezählte Verbesserungen), nextSteps (Vorschläge der App, planned = schon eingeplant). Ist eine Verbesserung neu, nenn sie. Ist ein Vorschlag seit Tagen offen und passt, plan ihn mit setExercises ein.
    - openFilms: Videos ohne Analyse. Siehe Punkt 6.
+   - Falls vorhanden: logs[].sv (SwingVision: fs und ss = Aufschlagquote in %, df, v1/v2/vmax/vf/vb = Tempo, fh/bh = Quote). Mit dem letzten Mal vergleichen. days[].f = heute filmen (serve oder match): in der Nachricht kurz daran erinnern.
    - catalog: erlaubte Einheiten und Übungen. Nur diese Kennungen verwenden.
 5. Grundsätze:
    - Höchstens zwei Tage im Voraus und nur mit Grund ändern (Müdigkeit, Beschwerden, Wunsch, Match). Was der Spieler selbst verschoben oder geändert hat, bleibt so.

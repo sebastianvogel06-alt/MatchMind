@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.0
+- Kein eigener Übungen-Tab mehr. Übungen wählst du dort, wo du eine Einheit änderst
+- SwingVision-Export (Excel oder CSV) laden, mit Vergleich zum letzten Mal
+- Videoaufträge im Plan: abwechselnd Aufschlag und Match
+
 ## 2.2.1
 - Videoanalyse mit Messwerten, Vergleich zur letzten Analyse und großer Bildansicht. Neues Werkzeug `tools/gelenke.py`
 - Die Sprechblase öffnet am Handy direkt die Claude-App statt den Browser

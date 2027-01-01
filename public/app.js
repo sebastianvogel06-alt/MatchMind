@@ -18,7 +18,7 @@ const icon = k => `<span class="ic" style="--c:var(--${k in ICON ? k : 'other'})
 
 // ---------- Zustand ----------
 let db, auth, root, raw = {}, months = {}, photos = {}, PLAN = null, EX = {}, LOGS = {}, ready = { main: false, m: false }, tab = 'heute', view = today(), weekOf = monday(today()), stale = false;
-let segs = { plan: 'woche', ueb: 'tennis', kopf: 'ueben', stand: 'ueber' };
+let segs = { plan: 'woche', kopf: 'ueben', stand: 'ueber' };
 const learnings = () => raw.learnings || [], rulesOf = k => (raw.rules2 || {})[k] || (PLAN?.rules || {})[k] || [];
 function toast(t) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 2600); }
 
@@ -107,7 +107,7 @@ function render() {
   document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
   if (!PLAN) { if (!$('kc')) $('view').innerHTML = '<p class="empty">Lädt …</p>'; return; }
   document.body.dataset.tab = tab; document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.dataset.c = m.dataset.c || m.content; m.content = tab === 'stand' ? '#030a12' : m.dataset.c; });
-  $('view').innerHTML = { heute: vHeute, plan: vPlan, ueb: vUeb, kopf: vKopf, stand: vStand }[tab]();
+  $('view').innerHTML = { heute: vHeute, plan: vPlan, kopf: vKopf, stand: vStand }[tab]();
   $('view').querySelectorAll('textarea').forEach(grow);
 }
 const head = (t, s) => `<header class="head"><div>${s ? `<p class="sub">${s}</p>` : ''}<h1>${t}</h1></div><a class="avatar" style="margin-left:auto" ${chatAttr()} aria-label="Mit dem Trainerteam schreiben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H12l-4.500 4v-4h-1A2.500 2.500 0 0 1 4 13.500z"/></svg></a><button class="avatar" aria-label="Einstellungen" onclick="openS(shSettings)">${esc((PLAN.player.name || '?')[0])}</button></header>`;
@@ -115,7 +115,7 @@ const head = (t, s) => `<header class="head"><div>${s ? `<p class="sub">${s}</p>
 // ---------- Heute ----------
 function itemRow(it, d) {
   const s = info(it, d), l = LOGS[it.i];
-  return `<div class="row ${l?.done ? 'done' : ''}"><span class="hh num">${it.t}</span><button class="g" onclick="openItem('${d}','${it.i}')"><div class="t">${esc(s.n)}</div><div class="s num">${s.k === 'match' ? esc(s.cue) : s.d ? `${s.d} min` : ''}</div></button>
+  return `<div class="row ${l?.done ? 'done' : ''}"><span class="hh num">${it.t}</span><button class="g" onclick="openItem('${d}','${it.i}')"><div class="t">${esc(s.n)}</div><div class="s num">${s.k === 'match' ? esc(s.cue) : s.d ? `${s.d} min` : ''}${it.f && !l?.done ? `${s.k === 'match' || s.d ? ', ' : ''}heute filmen` : ''}</div></button>
     ${s.k === 'rest' ? '<span class="tick" style="visibility:hidden"></span>' : `<button class="tick ${l?.done ? 'on' : ''}" aria-label="${esc(s.n)} ${l?.done ? 'erledigt' : 'abhaken'}" onclick="toggleDone('${d}','${it.i}')"></button>`}</div>`;
 }
 const openItem = (d, i) => { editing = false; openS(() => shItem(d, i)); };
@@ -245,7 +245,8 @@ function shItem(d, i) {
     <div class="stack">${it.s === 'mob_am' && coachToday() ? `<div class="card pad"><p class="small">Dein Coach-Team</p>${coachToday().focus ? `<h3>${esc(coachToday().focus)}</h3>` : ''}<p style="white-space:pre-wrap">${esc(coachToday().message)}</p></div>` : ''}${s.w ? `<div class="card pad sub">${esc(s.w)}</div>` : ''}
     ${timed ? `<button class="btn" onclick="play(${q})">Starten</button>` : ''}${s.tool ? `<button class="btn soft" onclick="tool('${s.tool}')">Dazu üben: ${TOOLS[s.tool][0]}</button>` : ''}
     ${/tennis|match|gym|cardio/.test(s.k) ? `<div><label for="f_aim">Mein eines Ziel</label><textarea id="f_aim" rows="1" placeholder="${esc(s.cue || 'Eine Sache, nicht fünf')}" oninput="field('${i}','${d}','aim',this)">${esc(l.aim)}</textarea></div>` : ''}
-    ${/^serve/.test(it.s) ? '<button class="btn soft" onclick="openS(shFilm)">Aufschlag filmen und analysieren</button>' : ''}
+    ${filmCard(it.f)}${/^serve/.test(it.s) ? '<button class="btn soft" onclick="openS(shFilm)">Aufschlag filmen und analysieren</button>' : ''}
+    ${s.k === 'match' || /^matchplay/.test(it.s) ? svBtn(d, i) + (l.sv ? svCard(l.sv, d) : '') : ''}
     ${s.k === 'match' ? `<button class="btn soft" onclick="openS(()=>shScout('${it.md || d}'))">Spielplan gegen ${esc(s.opp || 'den Gegner')}</button>` : ''}
     ${PLAN.late && /^team/.test(it.s) ? `<button class="btn soft" onclick="setLate(${q},${it.t !== PLAN.late.late})">${it.t === PLAN.late.late ? `Doch um ${PLAN.late.early} Uhr` : `Heute erst um ${PLAN.late.late} Uhr`}</button>` : ''}
     ${rows || steps ? `<div class="card">${rows}${steps}</div>` : ''}
@@ -370,13 +371,6 @@ function vPlan() {
 const shGp = k => { const g = gp(k); return { title: `Plan ${k}`, html: `<div class="stack"><div><label>Name</label>${editable('gp.' + k + '.n', g.n)}</div><div><label>Wann</label>${editable('gp.' + k + '.when', g.when)}</div><div class="card">${editList('gpr.' + k, g.r)}</div></div>` }; };
 const shCheckl = () => ({ title: 'Beim Seitenwechsel', html: `<p class="sub" style="margin:0 4px 10px">Kurz lesen, dann weiterspielen. Nicht mehr als fünf.</p><div class="card">${editList('check', (raw.checklist || []).map(c => c.text))}</div>` });
 
-// ---------- Übungen: nur der Körper ----------
-const DEP = { tennis: ['Tennis', ['serve', 'ret', 'ground', 'net', 'play']], kraft: ['Kraft', ['legs', 'push', 'pull', 'shoulder', 'core', 'lowback']], ath: ['Athletik', ['speed', 'power', 'plyo', 'cardio']], dehn: ['Dehnen', ['mlow', 'mmid', 'mup']] };
-function vUeb() {
-  const all = Object.values(EX), known = Object.values(DEP).flatMap(x => x[1]), own = Object.keys(PLAN.groups).filter(g => !known.includes(g)), g = [...DEP[segs.ueb][1], ...(segs.ueb === 'kraft' ? own : [])];
-  return head('Übungen') + `<div class="stack"><input id="q" type="search" placeholder="Übung suchen" aria-label="Übung suchen" value="${esc(pick.q)}" oninput="pick.q=this.value;exRedraw()">${pick.q ? exList(e => `openS(()=>shEx('${e.id}'))`) : segBar('ueb', Object.fromEntries(Object.entries(DEP).map(([k, x]) => [k, x[0]]))) + `<div class="card">${g.map(k => [k, all.filter(e => e.group === k)]).filter(x => x[1].length).map(([k, l]) => `<button class="row chev" style="--inset:84px" onclick="pick.area='';openS(()=>shGroup('${k}'))">${thumb(l.find(e => srcs(e)[0] || e.c?.p) || l[0])}<span class="g t">${esc(PLAN.groups[k])}</span><span class="s num">${l.length}</span></button>`).join('')}</div>`}</div>`;
-}
-const shGroup = k => ({ title: PLAN.groups[k], html: `<div class="stack">${areaPick()}${exList(e => `openS(()=>shEx('${e.id}'))`, k, true)}<button class="link" onclick="pick.g='${k}';newEx()">Neue Übung anlegen</button></div>` });
 const gp = k => ({ ...PLAN.gameplans[k], ...(raw.gp?.[k] || {}) });
 const editable = (key, v) => `<input class="edit" value="${esc(v)}" aria-label="Bearbeiten" onchange="editSave('${key}',this.value)">`;
 const editList = (key, l) => `<ul class="rules">${[...l, ''].map((t, n) => `<li><textarea class="edit" rows="1" aria-label="${t ? 'Regel bearbeiten' : 'Neue Regel'}" placeholder="Hinzufügen" oninput="grow(this)" onchange="editItem('${key}',this)">${esc(t)}</textarea></li>`).join('')}</ul>`;
@@ -501,6 +495,7 @@ const analyses = () => { let c = []; try { c = JSON.parse(raw.analysesJson || '[
 function vVideo() {
   const v = raw.videos || [];
   return `<button class="btn" style="margin-bottom:12px" onclick="openS(shFilm)">Video analysieren</button><div class="card">${filmsOpen().map(f => `<button class="row chev" style="--inset:16px" onclick="openS(()=>shFilmed('${f.id}'))"><span class="g"><span class="t" style="display:block">${SHOT[f.k]?.[0] || 'Video'}</span><span class="s">Wartet auf die Analyse, ${short(f.date)}</span></span></button>`).join('')}${analyses().map(a => `<button class="row chev" style="--inset:16px" onclick="openS(()=>shAna('${esc(a.id)}'))"><span class="g"><span class="t" style="display:block">${esc(a.title)}</span><span class="s">Analyse, ${short(a.date)}</span></span></button>`).join('') || (filmsOpen().length ? '' : '<p class="empty">Noch keine Analyse.</p>')}</div>
+    ${svLogs().length ? `<h2>SwingVision</h2><div class="card">${svLogs().map(l => `<button class="row chev" style="--inset:16px" onclick="openItem('${l.date}','${l.id}')"><span class="g"><span class="t" style="display:block">${esc(l.title || 'Match')}</span><span class="s num">${short(l.date)}${l.sv.fs !== undefined ? `, 1. Aufschlag ${l.sv.fs} %` : ''}</span></span></button>`).join('')}</div>` : ''}
     <h2>Meine Videos</h2><div class="stack"><button class="btn soft" onclick="addVideo()">Video-Link hinzufügen</button>${v.length ? `<div class="card">${v.map(x => `<div class="row" style="--inset:16px"><a class="g" style="color:inherit;text-decoration:none" href="${/^https?:/.test(x.url) ? esc(x.url) : '#'}" target="_blank" rel="noopener"><span class="t" style="display:block">${esc(x.note || 'Video')}</span><span class="s">${short(x.date)}</span></a><button class="small" style="min-height:40px;color:var(--red)" onclick="if(confirm('Link löschen?')){saveMain({videos:raw.videos.filter(y=>y.id!=='${x.id}')});render()}">Löschen</button></div>`).join('')}</div>` : ''}
     </div>`;
 }
@@ -528,7 +523,7 @@ const onOut = o => { if (o && ok()) try { applyCoach(JSON.parse(o)); } catch (e)
 const coachPull = () => { if (raw.coachToken && ok()) cref().get({ source: 'server' }).then(s => onOut(s.data()?.out)).catch(() => { }); };
 function coachPush(now) { if (!raw.coachToken || !ok()) return; clearTimeout(pushT); pushT = setTimeout(() => cref()?.set({ snap: JSON.stringify(snap()), updatedAt: new Date().toISOString() }, { merge: true }).catch(e => console.warn('Coach', e)), now ? 600 : 8000); }
 function snap() {
-  const T = today(), days = {}, from = addD(T, -21); for (let n = -7; n <= 10; n++) { const d = addD(T, n); days[d] = items(d).map(it => { const s = info(it, d); return { i: it.i, t: it.t, s: it.s, title: s.n, k: s.k, dur: s.d, ...(it.n ? { n: it.n } : {}), done: !!LOGS[it.i]?.done, ...(it.x || tplX(it.s) ? { x: s.x.map(x => x.e) } : {}) }; }); }
+  const T = today(), days = {}, from = addD(T, -21); for (let n = -7; n <= 10; n++) { const d = addD(T, n); days[d] = items(d).map(it => { const s = info(it, d); return { i: it.i, t: it.t, s: it.s, title: s.n, k: s.k, dur: s.d, ...(it.n ? { n: it.n } : {}), done: !!LOGS[it.i]?.done, ...(it.f ? { f: it.f } : {}), ...(it.x || tplX(it.s) ? { x: s.x.map(x => x.e) } : {}) }; }); }
   const well = {}; for (let n = -14; n <= 0; n++) { const d = addD(T, n), w = months[d.slice(0, 7)]?.well?.[d]; if (w) { const { undo, ...x } = w; well[d] = { ...x, ready: wellOf(d) ? ready4(w, d)[3] : null, ...(undo ? { adapted: true } : {}) }; } }
   const catalog = { sessions: Object.fromEntries(Object.entries(PLAN.sessions).map(([id, s]) => [id, `${s.n} (${KIND[s.k]}, ${s.d} min)`])), exercises: Object.fromEntries(Object.values(EX).map(e => [e.id, e.name])) };
   return { v: 2, catalog, player: PLAN.player, goal: PLAN.goal, generated: new Date().toISOString(), today: T, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, phase: phaseOf(T) || null, days, logs: allLogs().filter(l => l.date >= from), wellness: well, health: Object.fromEntries(Array.from({ length: 21 }, (_, n) => addD(T, -n)).map(d => [d, hpOf(d)]).filter(x => x[1])), values: Object.fromEntries((PLAN.base || []).map(b => [b.n + (b.u ? ` (${b.u})` : ''), !baseOf(b).length && baseSkip(b.id) ? ['übersprungen bis ' + raw.baseSkip[b.id]] : baseOf(b).slice(-3).map(x => `${x.date}: ${x.v}`)])), focusTools: (raw.mind || []).slice(-12), matches: Object.values(PLAN.matches).filter(m => m.date >= T).slice(0, 5), gameplans: { A: gp('A'), B: gp('B'), C: gp('C') }, scout: raw.scout || {}, utr: utrs(), year: stats(YEAR() + '-01-01', T),
@@ -546,7 +541,7 @@ function applyCoach(out) {
       case 'editLearning': { const l = byId(a.id); if (!l) break; if (a.text) { l.text = a.text; l.key = normKey(a.text); } if (CAT[a.cat]) l.cat = a.cat; if (typeof a.pinned === 'boolean') l.pinned = a.pinned; break; }
       case 'addLearning': if (a.text && !findSimilar(a.text, a.cat, L)) L.unshift({ id: nid('l'), text: a.text, cat: CAT[a.cat] ? a.cat : 'allgemein', date: T, source: 'coach', key: normKey(a.text), n: 1, ...(a.pinned ? { pinned: true } : {}) }); break;
       case 'setRules': if (CAT[a.cat] && Array.isArray(a.rules)) (F.rules2 = F.rules2 || {})[a.cat] = a.rules.map(String).slice(0, 5); break;
-      case 'setDay': { if (!isD(a.date) || a.date < T || !Array.isArray(a.items)) break; const old = get(a.date), neu = a.items.map(o => { const e = old.find(x => x.i === o.i || (!o.i && x.s === o.s)); const g = good({ ...(e || {}), ...o }); if (g && e) { g.i = e.i; for (const k of ['m', 'md', 'x', 'n', 'o']) if (!(k in g) && e[k]) g[k] = e[k]; } return g; }).filter(Boolean), keep = old.filter(x => (LOGS[x.i]?.done || x.s === 'match') && !neu.some(y => y.i === x.i)); if (neu.length || !a.items.length) D[a.date] = [...neu, ...keep]; break; }
+      case 'setDay': { if (!isD(a.date) || a.date < T || !Array.isArray(a.items)) break; const old = get(a.date), neu = a.items.map(o => { const e = old.find(x => x.i === o.i || (!o.i && x.s === o.s)); const g = good({ ...(e || {}), ...o }); if (g && e) { g.i = e.i; for (const k of ['m', 'md', 'x', 'n', 'o', 'f']) if (!(k in g) && e[k]) g[k] = e[k]; } return g; }).filter(Boolean), keep = old.filter(x => (LOGS[x.i]?.done || x.s === 'match') && !neu.some(y => y.i === x.i)); if (neu.length || !a.items.length) D[a.date] = [...neu, ...keep]; break; }
       case 'addItem': { const g = isD(a.date) && a.date >= T && good(a); if (g) get(a.date).push(g); break; }
       case 'removeItem': if (isD(a.date) && !LOGS[a.i]?.done) D[a.date] = get(a.date).filter(x => x.i !== a.i); break;
       case 'setExercises': { const it = isD(a.date) && a.date >= T && !LOGS[a.i]?.done && get(a.date).find(x => x.i === a.i), x = (a.x || []).filter(e => EX[e]).map(e => ({ e })); if (it && x.length) it.x = x; break; }

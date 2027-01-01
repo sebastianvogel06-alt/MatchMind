@@ -12,7 +12,9 @@
 - **Heute:** nur das, was ansteht. Antippen öffnet die Einheit mit Übungen, Bildern und Tagebuch.
 - **Check-in:** Schlaf, Energie, Beine, Arm, Kopf, krank, Schmerzen. Daraus entsteht ein Wert und ein Vorschlag, der den Tag mit einem Tipp anpasst (und wieder zurück).
 - **Plan:** Woche, Matches mit Spielplan pro Gegner, Plan A, B, C. Alles lässt sich verschieben, ersetzen und ergänzen.
-- **Übungen:** Tennis mit Platzskizzen, Kraft, Athletik, Dehnen. Eigene Übungen und Fotos möglich, Filter nach Beschwerden.
+- **Übungen:** stecken in den Einheiten. Über „Ändern“ tauschen, ergänzen oder eigene anlegen, mit Filter nach Beschwerden.
+- **SwingVision (optional):** Excel- oder CSV-Export in der Einheit laden. Quote, Tempo und Doppelfehler landen im Tagebuch und in den Bestwerten, verglichen mit dem letzten Mal. Läuft nur auf dem Gerät.
+- **Videoaufträge (optional):** `FILM` im Profil verteilt pro Woche einen Auftrag, abwechselnd Aufschlag und Match.
 - **Kopf:** Lektionen mit Timer, 16-Sekunden-Reset, Reaktion, Atem, Merksätze mit Wiederholung
 - **Fortschritt:** zählt jeden neuen Bestwert automatisch, schlägt aus Video, Tagebuch und Werten die nächsten Schritte vor und plant sie mit einem Tipp ein. Dazu UTR-Verlauf, Tagebuch, Tests, Jahresrückblick.
 - **Videoanalyse ohne Zusatzkosten (optional):** Treffpunkt einstellen, die App macht daraus zwölf Bilder. Der tägliche Coach-Check oder dein Claude-Chat wertet sie aus und schreibt das Ergebnis in die App.
