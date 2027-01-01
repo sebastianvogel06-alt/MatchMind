@@ -19,7 +19,7 @@
 - **Fortschritt:** zählt jeden neuen Bestwert automatisch, schlägt aus Video, Tagebuch und Werten die nächsten Schritte vor und plant sie mit einem Tipp ein. Dazu UTR-Verlauf, Tagebuch, Tests, Jahresrückblick.
 - **Videoanalyse ohne Zusatzkosten (optional):** Treffpunkt einstellen, die App macht daraus zwölf Bilder. Der tägliche Coach-Check oder dein Claude-Chat wertet sie aus und schreibt das Ergebnis in die App.
 - **Gelenke und kinetische Kette (optional):** `tools/gelenke.py` zeichnet das Skelett in dein Aufschlagvideo und misst Winkel und Timing. Die App vergleicht neue Messungen mit der letzten.
-- **Apple Health (optional):** Schlaf, HRV und Ruhepuls über einen iPhone-Kurzbefehl. Die Anleitung steht in der App.
+- **Apple Health (optional):** Bettzeit, Schlaf, Schlafphasen, HRV und Ruhepuls über einen iPhone-Kurzbefehl. Die Anleitung steht in der App.
 - **Apple Kalender** als Abo, **Apple Notizen** per Kurzbefehl
 - **Täglicher Coach-Check (optional):** Claude wertet morgens aus und passt die nächsten Tage an. Kein API-Schlüssel nötig.
 

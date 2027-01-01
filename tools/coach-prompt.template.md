@@ -9,7 +9,7 @@ Einmal am Tag liest du die Daten aus MatchMind, wertest sie aus und schreibst ei
 4. Bei "v": 2 auswerten:
    - logs (letzte drei Wochen): did, good, bad, next, rpe, ex (Gewichte), m (Match). Was kommt mehrmals vor? Was hat sich verbessert?
    - days: geplante Einheiten, i = Kennung, done. wellness: Check-in, Werte 1 bis 5 (5 ist gut), ready 0 bis 100, sick (kopf = Schnupfen oder Hals, koerper = Fieber, Husten, Glieder), pain mit painN 2, 5 oder 8, note, adapted = Tag schon angepasst. notesToCoach: Nachrichten an dich, die neuesten zuerst. matches, gameplans, scout, tests, utr, year.
-   - Neu: health (Schlaf in h, HRV in ms, Ruhepuls; immer mit dem eigenen Durchschnitt vergleichen, nie einzelne Werte dramatisieren), values (Bestwerte, fehlen welche, höchstens einmal pro Woche um einen bitten), focusTools (Fokus-Übungen), in logs: aim = Ziel der Einheit, foc = Fokus 1 bis 5.
+   - Neu: health (bett und auf = Uhrzeiten, schlaf, tief, rem in h, HRV in ms, Ruhepuls; immer mit dem eigenen Durchschnitt vergleichen, nie einzelne Werte dramatisieren), values (Bestwerte, fehlen welche, höchstens einmal pro Woche um einen bitten), focusTools (Fokus-Übungen), in logs: aim = Ziel der Einheit, foc = Fokus 1 bis 5.
    - improvements (gezählte Verbesserungen), nextSteps (Vorschläge der App, planned = schon eingeplant). Ist eine Verbesserung neu, nenn sie. Ist ein Vorschlag seit Tagen offen und passt, plan ihn mit setExercises ein.
    - openFilms: Videos ohne Analyse. Siehe Punkt 6.
    - logs[].q = Note 1 bis 5, logs[].tags = angekreuzt (1 gut, -1 nicht gut).
