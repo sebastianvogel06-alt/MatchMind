@@ -52,7 +52,7 @@ const ex = EXERCISES.map(e => { const { mob: b, ...r } = e; return b && mob ? { 
 const flat = o => Object.entries(o).flatMap(([cat, l]) => l.map(text => ({ cat, text }))), learn = flat(LEARNINGS), learnNew = LEARN_NEW ? { v: LEARN_NEW.v, l: flat(LEARN_NEW.l) } : undefined;
 const out = { v: 10, built: new Date().toISOString(), player: pr.PLAYER, goal: pr.GOAL, phases: pr.PHASES, days, matches, sessions: S, exercises: ex, groups: GROUPS, areas: AREAS,
   late: pr.LATE || null, gameplans: pr.GAMEPLANS, rules: pr.RULES, analyses: pr.ANALYSES || [], seedlogs: pr.SEEDLOGS || [], seedpr: pr.SEEDPR || [], learn, learnNew, legacy, photos,
-  base: BASE.map(([id, n, u, better, why, how]) => ({ id, n, u, better, why, how, ...(pr.BASE_SEED?.[id] ? { seed: pr.BASE_SEED[id] } : {}) })), fuel: pr.FUEL || null };
+  base: BASE.map(([id, n, u, better, why, how]) => ({ id, n, u, better, why, how, ...(pr.BASE_SEED?.[id] ? { seed: pr.BASE_SEED[id] } : {}) })), fuel: pr.FUEL || null, chat: pr.CHAT || null };
 // Mit eigenem Coach-Code wird der Plan verschlüsselt ausgeliefert (AES-256-GCM). Lesen kann ihn nur, wer angemeldet ist und den Code hat.
 const code = /^[a-f0-9]{40}$/.test(cfg.coachCode || '') ? cfg.coachCode : null;
 rmSync(P('public', 'plan.enc'), { force: true });

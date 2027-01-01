@@ -6,23 +6,21 @@
 <p align="center">
   <img src="docs/screenshots/heute.png" width="230" alt="Heute: nur das, was ansteht">
   <img src="docs/screenshots/einheit.png" width="230" alt="Einheit mit allen Übungen">
-  <img src="docs/screenshots/spielbuch.png" width="230" alt="Spielbuch mit Plan A, B und C">
+  <img src="docs/screenshots/fortschritt.png" width="230" alt="Fortschritt mit Ringen, gezählten Verbesserungen und nächsten Schritten">
 </p>
 
-- **Heute:** nur das, was heute ansteht. Antippen öffnet die Einheit mit allen Übungen, Bildern und Tagebuch.
-- **Alles veränderbar:** Einheiten verschieben, ersetzen, ergänzen. Übungen tauschen, auch gefiltert nach Beschwerden.
-- **Übungsdatenbank:** Gym, Platz-Drills mit Skizze, Dehnen. Eigene Übungen und Fotos möglich.
-- **Geführtes Dehnen und Mental-Training** mit Timer
-- **Spielbuch:** Plan A, B, C, Spielplan pro Gegner, Merksätze mit Wiederholung
-- **Fortschritt:** UTR-Verlauf, Bestwerte, Tests am Platz, durchsuchbares Tagebuch, Jahresrückblick
-- **Trainerteam (optional):** Gespräch mit Claude in der App, mit deinen Daten als Grundlage. Änderungen am Plan nur nach deiner Zustimmung. Braucht einen eigenen [Claude-API-Schlüssel](https://platform.claude.com/settings/keys), der nur auf dem Gerät gespeichert wird und einzeln abgerechnet wird.
-- **Videoanalyse (optional):** Treffpunkt einstellen, 12 Einzelbilder gehen an Claude, das Ergebnis bleibt in der App
+- **Heute:** nur das, was ansteht. Antippen öffnet die Einheit mit Übungen, Bildern und Tagebuch.
+- **Check-in:** Schlaf, Energie, Beine, Arm, Kopf, krank, Schmerzen. Daraus entsteht ein Wert und ein Vorschlag, der den Tag mit einem Tipp anpasst (und wieder zurück).
+- **Plan:** Woche, Matches mit Spielplan pro Gegner, Plan A, B, C. Alles lässt sich verschieben, ersetzen und ergänzen.
+- **Übungen:** Tennis mit Platzskizzen, Kraft, Athletik, Dehnen. Eigene Übungen und Fotos möglich, Filter nach Beschwerden.
+- **Kopf:** Lektionen mit Timer, 16-Sekunden-Reset, Reaktion, Atem, Merksätze mit Wiederholung
+- **Fortschritt:** zählt jeden neuen Bestwert automatisch, schlägt aus Video, Tagebuch und Werten die nächsten Schritte vor und plant sie mit einem Tipp ein. Dazu UTR-Verlauf, Tagebuch, Tests, Jahresrückblick.
+- **Videoanalyse ohne Zusatzkosten (optional):** Treffpunkt einstellen, die App macht daraus zwölf Bilder. Der tägliche Coach-Check oder dein Claude-Chat wertet sie aus und schreibt das Ergebnis in die App.
 - **Apple Health (optional):** Schlaf, HRV und Ruhepuls über einen iPhone-Kurzbefehl. Die Anleitung steht in der App.
-- **Fokus-Übungen:** 16-Sekunden-Reset zwischen den Punkten, Reaktion, Atem
 - **Apple Kalender** als Abo, **Apple Notizen** per Kurzbefehl
-- **Täglicher Coach-Check:** Claude wertet morgens aus und passt die nächsten Tage an
+- **Täglicher Coach-Check (optional):** Claude wertet morgens aus und passt die nächsten Tage an. Kein API-Schlüssel nötig.
 
-Deine Trainingsdaten liegen in **deinem eigenen** Firebase-Projekt. Nur wenn du das Trainerteam oder den täglichen Check nutzt, werden sie zusätzlich an Claude geschickt. Dein Plan liegt in `profile/`, dieser Ordner ist in `.gitignore`. Mit einem `coachCode` in der `config.json` wird der Plan zusätzlich verschlüsselt ausgeliefert. Nur das Kalender-Abo (`training.ics`) ist für jeden lesbar, der den Link kennt.
+Deine Trainingsdaten liegen in **deinem eigenen** Firebase-Projekt. Nur wenn du den täglichen Check oder den Chat nutzt, liest Claude sie mit. Dein Plan liegt in `profile/`, dieser Ordner ist in `.gitignore`. Mit einem `coachCode` in der `config.json` wird der Plan zusätzlich verschlüsselt ausgeliefert. Nur das Kalender-Abo (`training.ics`) ist für jeden lesbar, der den Link kennt.
 
 ---
 
@@ -86,12 +84,15 @@ Kurzbefehle-App, neuer Kurzbefehl:
 
 So funktioniert es: Die App spiegelt eine Zusammenfassung nach `coach/{code}` in deinem Firestore. Die Regeln erlauben dort nur Lesen/Schreiben eines einzelnen Dokuments mit genau diesem 40-stelligen Code (kein Auflisten). Der Coach schreibt eine Antwort mit Nachricht und Aktionen zurück; die App wendet sie genau einmal an. **Den Code nie veröffentlichen.**
 
+Mit `export const CHAT = 'https://claude.ai/…'` in `profile/plan.mjs` öffnet die Sprechblase oben in der App direkt deinen eigenen Chat.
+
 ---
 
 ## Aufbau
 | Pfad | Inhalt |
 |---|---|
 | `public/index.html`, `app.css`, `app.js` | Die App (kein Framework, kein Bundler) |
+| `public/check.js`, `hud.js`, `coach.js`, `fokus.js`, `health.js` | Check-in, Fortschritt, Videoanalyse, Kopf, Apple Health |
 | `public/sw.js` | Service Worker (offline). Bei Änderungen `V` hochzählen |
 | `data/exercises.mjs` | Übungsdatenbank |
 | `tools/build.mjs` | Erzeugt `config.js`, `plan.json` oder `plan.enc`, `training.ics`, `coach/coach_io.py` |

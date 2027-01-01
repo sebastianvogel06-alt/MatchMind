@@ -6,7 +6,7 @@
 
 Enthält keine Geheimnisse: Zugriff nur mit dem 40-stelligen Code.
 """
-import json, subprocess, sys, datetime
+import base64, json, subprocess, sys, datetime
 
 API_KEY = "{{API_KEY}}"  # öffentlicher Firebase-Web-Key (kein Geheimnis)
 BASE = "https://firestore.googleapis.com/v1/projects/{{PROJECT_ID}}/databases/(default)/documents/coach/"
@@ -29,6 +29,13 @@ def get(code):
     data = json.loads(snap)
     data["_updatedAt"] = fields.get("updatedAt", {}).get("stringValue")
     data["_lastOut"] = fields.get("out", {}).get("stringValue")
+    film = fields.get("film", {}).get("stringValue")
+    if film:  # neues Video: zwölf Bilder in einem JPEG
+        film = json.loads(film)
+        with open("film.jpg", "wb") as f:
+            f.write(base64.b64decode(film.pop("img").split(",", 1)[1]))
+        data["_film"] = film
+        print(f"film.jpg geschrieben: {film['shot']}, Kennung {film['id']}")
     with open("snap.json", "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     print(f"snap.json geschrieben (Stand {data['_updatedAt']}, {len(data.get('learnings', []))} Learnings)")

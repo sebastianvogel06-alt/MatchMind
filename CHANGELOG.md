@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0
+- Neue Ordnung: Heute, Plan, Übungen (Körper), Kopf (mental), Fortschritt. Heute zeigt nur noch, was ansteht
+- Check-in mit Ergebnis von 0 bis 100, Krankheit und Schmerzen. Passt den Tag mit einem Tipp an
+- Fortschritt als Cockpit: zählt Verbesserungen automatisch und plant die nächsten Schritte ein
+- Videoanalyse ohne API-Schlüssel über Coach-Check oder Chat (neue Aktion `addAnalysis` mit Bildern, `film.jpg`)
+- Gym: schlägt mehr Gewicht vor, wenn alle Wiederholungen geschafft sind
+- Entfernt: Gespräch über die Claude-API und der API-Schlüssel
+
 ## 2.1.1
 - Offene App lädt sich nach einem Update selbst neu
 - Ziel und Fokus bei jeder Einheit, auch Kraft und Ausdauer
