@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1
+- Die Sprechblase öffnet am Handy direkt die Claude-App statt den Browser
+- Fehlende Werte lassen sich überspringen und kommen nach vier Wochen wieder
+
 ## 2.2.0
 - Neue Ordnung: Heute, Plan, Übungen (Körper), Kopf (mental), Fortschritt. Heute zeigt nur noch, was ansteht
 - Check-in mit Ergebnis von 0 bis 100, Krankheit und Schmerzen. Passt den Tag mit einem Tipp an

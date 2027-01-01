@@ -1,7 +1,12 @@
 /* Videoanalyse ohne Kosten: zwölf Bilder aus dem Video, das Trainerteam liest sie im Chat oder beim Morgen-Check. */
 'use strict';
 try { ['mm_key', 'mm_talk'].forEach(k => localStorage.removeItem(k)); } catch (e) { } // Reste der alten Version
-const chatUrl = () => /^https:\/\/claude\.ai\//.test(PLAN?.chat || '') ? PLAN.chat : 'https://claude.ai/new';
+const chatWeb = () => /^https:\/\/claude\.ai\//.test(PLAN?.chat || '') ? PLAN.chat : 'https://claude.ai/new';
+// Am Handy öffnet claude:// direkt die Claude-App, am Computer der Browser
+const onPhone = () => /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const chatId = () => (chatWeb().match(/^https:\/\/claude\.ai\/code\/([\w-]+)/) || [])[1];
+const chatApp = () => onPhone() && !!chatId(), chatUrl = () => chatApp() ? 'claude://code/' + chatId() : chatWeb();
+const chatAttr = () => `href="${esc(chatUrl())}"${chatApp() ? '' : ' target="_blank" rel="noopener"'}`;
 let film = null;
 const SHOT = { serve: ['Aufschlag', 1.7, .5], fh: ['Vorhand', 1, .6], bh: ['Rückhand', 1, .6], ret: ['Return', 1.2, .6], net: ['Volley', .8, .5], move: ['Beinarbeit', 1.5, 1.5] };
 const films = () => raw.films || [], filmsOpen = () => films().filter(f => !analyses().some(a => a.id === f.id));
@@ -35,7 +40,7 @@ function shFilmed(id) {
   const f = films().find(x => x.id === id); if (!f) return null; if (analyses().some(a => a.id === id)) return shAna(id); const img = photos[id]?.img;
   return { title: 'Videoanalyse', html: `<h1>${SHOT[f.k]?.[0] || 'Video'}</h1><p class="sub" style="margin:0 4px 14px">${nice(f.date)}${f.q ? `<br>${esc(f.q)}` : ''}</p><div class="stack">${img ? `<div class="card"><img src="${img}" alt="Zwölf Bilder aus dem Video, der Reihe nach" style="width:100%;display:block"></div>` : ''}
     ${raw.coachToken ? '<p style="padding:0 4px">Das Team hat die Bilder. Die Analyse kommt mit dem nächsten Morgen-Check. Schneller geht es im Chat.</p>' : '<p style="padding:0 4px">Teile das Bild und häng es im Chat an.</p>'}
-    <a class="btn" href="${esc(chatUrl())}" target="_blank" rel="noopener" onclick="filmAsk('${id}')">Jetzt im Chat analysieren</a><p class="small" style="padding:0 4px">Die Frage ist dann schon kopiert. Im Chat nur einfügen und senden.</p><button class="btn soft" onclick="filmShare('${id}')">Bild sichern oder teilen</button><button class="link" style="color:var(--red)" onclick="filmDel('${id}')">Löschen</button></div>` };
+    <a class="btn" ${chatAttr()} onclick="filmAsk('${id}')">Jetzt im Chat analysieren</a><p class="small" style="padding:0 4px">Die Frage ist dann schon kopiert. Im Chat nur einfügen und senden.</p><button class="btn soft" onclick="filmShare('${id}')">Bild sichern oder teilen</button><button class="link" style="color:var(--red)" onclick="filmDel('${id}')">Löschen</button></div>` };
 }
 function filmAsk(id) { const f = films().find(x => x.id === id); navigator.clipboard?.writeText(`Analysiere mein neues Video in MatchMind: ${SHOT[f.k]?.[0]}, ${f.id}.${f.q ? ` Achte auf: ${f.q}.` : ''} Schreib das Ergebnis in die App.`).catch(() => { }); }
 async function filmShare(id) { try { const b = await (await fetch(photos[id].img)).blob(), x = new File([b], `${id}.jpg`, { type: 'image/jpeg' }); if (navigator.canShare?.({ files: [x] })) return await navigator.share({ files: [x] }); const a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = x.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); } catch (e) { if (e.name !== 'AbortError') toast('Teilen hat nicht geklappt'); } }
