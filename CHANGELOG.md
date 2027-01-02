@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.0
+- Fortschritt neu: Cockpit kompakt, darunter Körper (Bereitschaft, Schlaf, Ruhepuls, HRV) mit Verlauf über 7, 30 und 90 Tage
+- Apple Health: jede Nacht einzeln, fehlende Tage werden nachgetragen, unmögliche Schlafwerte zählen nicht
+- Kurzbefehl: `hrvzeit` und `pulszeit` für den Verlauf
+
 ## 2.3.3
 - Mentale Lektionen: Antwortfelder direkt unter jeder Frage, beim Durchgehen und in der Einheit. Die Uhr hält beim Schreiben an
 - Schritte einer Lektion können ein viertes Feld haben: Beschriftungen der Antwortfelder

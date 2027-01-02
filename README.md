@@ -95,7 +95,7 @@ Mit `export const CHAT = 'https://claude.ai/…'` in `profile/plan.mjs` öffnet 
 | Pfad | Inhalt |
 |---|---|
 | `public/index.html`, `app.css`, `app.js` | Die App (kein Framework, kein Bundler) |
-| `public/check.js`, `hud.js`, `coach.js`, `fokus.js`, `health.js` | Check-in, Fortschritt, Videoanalyse, Kopf, Apple Health |
+| `public/check.js`, `hud.js`, `body.js`, `coach.js`, `fokus.js`, `health.js` | Check-in, Fortschritt, Körperwerte, Videoanalyse, Kopf, Apple Health |
 | `public/sw.js` | Service Worker (offline). Bei Änderungen `V` hochzählen |
 | `data/exercises.mjs` | Übungsdatenbank |
 | `tools/build.mjs` | Erzeugt `config.js`, `plan.json` oder `plan.enc`, `training.ics`, `coach/coach_io.py` |
