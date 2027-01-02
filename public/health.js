@@ -16,15 +16,22 @@ function hpNum(k, t) {
 function hpMin(t) { const m = String(t).match(/(\d{1,2}):(\d\d)(?::\d\d)?\s*([ap])?\.?m?/i); if (!m) return null; let h = +m[1]; if (m[3]) h = h % 12 + (/p/i.test(m[3]) ? 12 : 0); return h < 24 ? h * 60 + +m[2] : null; }
 const hpClock = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 // Zu welchem der letzten Tage gehört dieses Datum? Tag und Monat müssen vorkommen, egal in welcher Schreibweise
-function hpDay(t) { const x = String(t).replace(/\d{1,2}:\d\d(:\d\d)?/g, ' '), n = (x.match(/\d+/g) || []).map(Number), word = /[a-zäöü]{3}/i.test(x.replace(/\b(um|at|uhr|am|pm)\b/gi, '')); for (let k = 0; k < 4; k++) { const d = addD(today(), -k), q = [...n], di = q.indexOf(+d.slice(8)); if (di < 0) continue; q.splice(di, 1); if (word || q.includes(+d.slice(5, 7))) return d; } return null; }
+function hpDay(t) { const x = String(t).replace(/\d{1,2}:\d\d(:\d\d)?/g, ' '), n = (x.match(/\d+/g) || []).map(Number), word = /[a-zäöü]{3}/i.test(x.replace(/\b(um|at|uhr|am|pm)\b/gi, '')); for (let k = 0; k < 15; k++) { const d = addD(today(), -k), q = [...n], di = q.indexOf(+d.slice(8)); if (di < 0) continue; q.splice(di, 1); if (word || q.includes(+d.slice(5, 7))) return d; } return null; }
 // Nacht aus einzelnen Abschnitten: Uhr und iPhone überlappen sich, deshalb Zeiten vereinigen statt addieren
 function hpNight(val, von, bis) {
-  const at = m => (m - 900 + 1440) % 1440, L = von.map((v, i) => ({ a: hpMin(v), b: hpMin(bis[i]), w: String(val[i] || '').toLowerCase(), t: bis[i] })).filter(x => x.a != null && x.b != null).map(x => { const a = at(x.a); return { ...x, a, b: a + (x.b - x.a + 1440) % 1440 }; }).filter(x => x.b > x.a).sort((x, y) => x.a - y.a);
+  // Kommen mehrere Tage an, zählt nur die letzte Nacht. Ab 15 Uhr gehört ein Abschnitt zum nächsten Morgen
+  const all = von.map((v, i) => { const d = hpDay(v), a = hpMin(v); return { a, b: hpMin(bis[i]), w: String(val[i] || '').toLowerCase(), day: d && a != null ? (a >= 900 ? addD(d, 1) : d) : '' }; }).filter(x => x.a != null && x.b != null);
+  const days = [...new Set(all.map(x => x.day))].sort().reverse(); let best = null;
+  for (const d of days) { const n = hpOne(all.filter(x => x.day === d)); if (n && n.len >= 180) return { ...n, day: d }; if (n && !best) best = { ...n, day: d }; }
+  return best;
+}
+function hpOne(all) {
+  const at = m => (m - 900 + 1440) % 1440, L = all.map(x => { const a = at(x.a); return { ...x, a, b: a + (x.b - x.a + 1440) % 1440 }; }).filter(x => x.b > x.a).sort((x, y) => x.a - y.a);
   const blocks = []; L.forEach(x => { const c = blocks.at(-1); if (c && x.a - c.b <= 90) { c.l.push(x); c.b = Math.max(c.b, x.b); } else blocks.push({ a: x.a, b: x.b, l: [x] }); });
   const N = blocks.sort((x, y) => (y.b - y.a) - (x.b - x.a))[0]; if (!N) return null;
   const sum = l => { let e = -1, n = 0; l.forEach(x => { const a = Math.max(x.a, e); if (x.b > a) { n += x.b - a; e = x.b; } }); return n / 60; };
   const inBed = /bett|bed/, awake = /wach|awake/, sl = N.l.filter(x => !inBed.test(x.w) && !awake.test(x.w)), pick = re => sum(N.l.filter(x => re.test(x.w))), use = sl.length ? sl : N.l.filter(x => inBed.test(x.w));
-  return { schlaf: sum(use), tief: pick(/tief|deep/), rem: pick(/rem/), bett: hpClock((N.a + 900) % 1440), auf: hpClock((Math.max(...(use.length ? use : N.l).map(x => x.b)) + 900) % 1440), day: hpDay(N.l.at(-1).t) };
+  return { schlaf: sum(use), tief: pick(/tief|deep/), rem: pick(/rem/), bett: hpClock((N.a + 900) % 1440), auf: hpClock((Math.max(...(use.length ? use : N.l).map(x => x.b)) + 900) % 1440), len: N.b - N.a };
 }
 function hpParse(s) {
   const o = {}, f = {}; let d = today(), key = '';
@@ -57,9 +64,9 @@ function shHealth() {
   const step = (t, x = '') => `<li><div>${t}</div>${x}</li>`, cp = (l, f) => `<button class="btn soft" style="margin-top:8px" onclick="copy(${f}())">${l}</button>`;
   return { title: 'Apple Health', html: `<h1>${last ? 'Verbunden' : 'Kurzbefehl bauen'}</h1>${last ? `<div class="vals" style="margin:14px 4px">${hpCells(last)}</div>` : '<p class="sub" style="margin:2px 4px 14px">Am iPhone in der App Kurzbefehle, neuer Kurzbefehl „MatchMind Health“.</p>'}${raw.healthMsg ? `<p class="card pad" style="margin-bottom:12px">${esc(raw.healthMsg)}</p>` : ''}
     ${hpWeek().length ? `<div class="card" style="margin-bottom:12px">${hpWeek().map(([d, x]) => `<div class="row" style="--inset:16px"><span class="g"><span class="t" style="display:block">${short(d)}</span><span class="s num">${[x.bett && `${x.bett} bis ${x.auf}`, x.puls && `Puls ${x.puls}`, x.hrv && `HRV ${Math.round(x.hrv)}`].filter(Boolean).join(', ')}</span></span><b class="num">${x.schlaf ? val(x.schlaf, 1) + ' h' : ''}</b></div>`).join('')}</div>` : ''}${last ? '<details><summary class="link">Anleitung</summary>' : ''}<div class="card"><ol class="rules steps">
-    ${step('Aktion <b>Health-Messungen suchen</b>. Typ: Schlafanalyse. Filter: Startdatum in den letzten 1 Tagen. Sortieren: Startdatum, älteste zuerst.')}
+    ${step('Aktion <b>Health-Messungen suchen</b>. Typ ist <b>Schlaf</b>. Startdatum innerhalb der letzten 7 Tage. Sortieren nach Startdatum, älteste zuerst.')}
     ${step('Dieselbe Aktion noch einmal. Typ: <b>Herzfrequenzvariabilität</b>, letzter 1 Tag.')}
-    ${step('Und noch einmal. Typ: <b>Ruheherzfrequenz</b>, letzte 2 Tage, neueste zuerst, Limit 1.')}
+    ${step('Und noch einmal. Typ: <b>Ruheherzfrequenz</b>, letzte 2 Tage, neueste zuerst, Beschränken an, 1 Messung.')}
     ${step('Aktion <b>Text</b>: Vorlage einfügen. Hinter jedes = kommt eine Variable. Variable antippen und die Eigenschaft wählen:<br>phase = Schlaf, <b>Wert</b><br>von = Schlaf, <b>Startdatum</b><br>bis = Schlaf, <b>Enddatum</b><br>hrv = Variabilität, <b>Wert</b><br>puls = Ruheherzfrequenz, <b>Wert</b>', cp('Vorlage kopieren', 'hpText'))}
     ${step('Aktion <b>Inhalte von URL abrufen</b>: Adresse einfügen. Mehr anzeigen, Methode <b>PATCH</b>, Anfragetext <b>JSON</b>.', cp('Adresse kopieren', 'hpUrl'))}
     ${step('Im JSON drei Felder ineinander: Wörterbuch <b>fields</b>, darin Wörterbuch <b>h</b>, darin Text <b>stringValue</b>. Als Wert die Variable <b>Text</b>.')}
