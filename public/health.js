@@ -16,7 +16,8 @@ function hpNum(k, t) {
 function hpMin(t) { const m = String(t).match(/(\d{1,2}):(\d\d)(?::\d\d)?\s*([ap])?\.?m?/i); if (!m) return null; let h = +m[1]; if (m[3]) h = h % 12 + (/p/i.test(m[3]) ? 12 : 0); return h < 24 ? h * 60 + +m[2] : null; }
 const hpClock = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 // Zu welchem der letzten Tage gehört dieses Datum? Tag und Monat müssen vorkommen, egal in welcher Schreibweise
-function hpDay(t) { const x = String(t).replace(/\d{1,2}:\d\d(:\d\d)?/g, ' '), n = (x.match(/\d+/g) || []).map(Number), word = /[a-zäöü]{3}/i.test(x.replace(/\b(um|at|uhr|am|pm)\b/gi, '')); for (let k = 0; k < 15; k++) { const d = addD(today(), -k), q = [...n], di = q.indexOf(+d.slice(8)); if (di < 0) continue; q.splice(di, 1); if (word || q.includes(+d.slice(5, 7))) return d; } return null; }
+const hpDay = t => hpDayAt(today(), t);
+function hpDayAt(now, t) { const z = String(t).match(/\d{4}-\d\d-\d\d/); if (z) return z[0]; const x = String(t).replace(/\d{1,2}:\d\d(:\d\d)?/g, ' ').replace(/(\d{1,2})([.\/-])\s?(\d{1,2})\2\s?\d{2,4}/, '$1 $3'), n = (x.match(/\d+/g) || []).map(Number), word = /[a-zäöü]{3}/i.test(x.replace(/\b(um|at|uhr|am|pm)\b/gi, '')); for (let k = 0; k < 15; k++) { const d = addD(now, -k), q = [...n], di = q.indexOf(+d.slice(8)); if (di < 0) continue; q.splice(di, 1); if (word || q.includes(+d.slice(5, 7))) return d; } return null; }
 // Nacht aus einzelnen Abschnitten: Uhr und iPhone überlappen sich, deshalb Zeiten vereinigen statt addieren
 function hpNight(val, von, bis) {
   // Kommen mehrere Tage an, zählt nur die letzte Nacht. Ab 15 Uhr gehört ein Abschnitt zum nächsten Morgen
@@ -39,7 +40,7 @@ function hpParse(s) {
   const put = (k, v) => { if (v != null && v >= HP[k][3] && v <= HP[k][4]) o[k] = Math.round(v * 10) / 10; };
   const dm = f.datum?.[0]?.match(/\d{4}-\d\d-\d\d/); if (dm && dm[0] <= addD(today(), 1)) d = dm[0];
   if (f.von && f.bis) { const n = hpNight(f.phase || [], f.von, f.bis); if (n) { for (const k of ['schlaf', 'tief', 'rem']) put(k, n[k]); o.bett = n.bett; o.auf = n.auf; if (!dm && n.day) d = n.day; } }
-  for (const k in f) if (HP[k]) { const v = f[k].map(t => hpNum(k, t)).filter(x => x != null); if (v.length) put(k, k === 'schritte' ? v.reduce((a, b) => a + b) : v.reduce((a, b) => a + b) / v.length); }
+  for (const k in f) if (HP[k]) { const v = f[k].map(t => hpNum(k, t)).filter(x => x != null); if (v.length) put(k, k === 'schritte' ? v.reduce((a, b) => a + b) : k === 'puls' ? v.at(-1) : v.reduce((a, b) => a + b) / v.length); }
   return [d, o];
 }
 let hpUnsub = null;
@@ -66,7 +67,7 @@ function shHealth() {
     ${hpWeek().length ? `<div class="card" style="margin-bottom:12px">${hpWeek().map(([d, x]) => `<div class="row" style="--inset:16px"><span class="g"><span class="t" style="display:block">${short(d)}</span><span class="s num">${[x.bett && `${x.bett} bis ${x.auf}`, x.puls && `Puls ${x.puls}`, x.hrv && `HRV ${Math.round(x.hrv)}`].filter(Boolean).join(', ')}</span></span><b class="num">${x.schlaf ? val(x.schlaf, 1) + ' h' : ''}</b></div>`).join('')}</div>` : ''}${last ? '<details><summary class="link">Anleitung</summary>' : ''}<div class="card"><ol class="rules steps">
     ${step('Aktion <b>Health-Messungen suchen</b>. Typ ist <b>Schlaf</b>. Startdatum innerhalb der letzten 7 Tage. Sortieren nach Startdatum, älteste zuerst.')}
     ${step('Dieselbe Aktion noch einmal. Typ: <b>Herzfrequenzvariabilität</b>, letzter 1 Tag.')}
-    ${step('Und noch einmal. Typ: <b>Ruheherzfrequenz</b>, letzte 2 Tage, neueste zuerst, Beschränken an, 1 Messung.')}
+    ${step('Und noch einmal. Typ: <b>Ruheherzfrequenz</b>, letzte 2 Tage.')}
     ${step('Aktion <b>Text</b>: Vorlage einfügen. Hinter jedes = kommt eine Variable. Variable antippen und die Eigenschaft wählen:<br>phase = Schlaf, <b>Wert</b><br>von = Schlaf, <b>Startdatum</b><br>bis = Schlaf, <b>Enddatum</b><br>hrv = Variabilität, <b>Wert</b><br>puls = Ruheherzfrequenz, <b>Wert</b>', cp('Vorlage kopieren', 'hpText'))}
     ${step('Aktion <b>Inhalte von URL abrufen</b>: Adresse einfügen. Mehr anzeigen, Methode <b>PATCH</b>, Anfragetext <b>JSON</b>.', cp('Adresse kopieren', 'hpUrl'))}
     ${step('Im JSON drei Felder ineinander: Wörterbuch <b>fields</b>, darin Wörterbuch <b>h</b>, darin Text <b>stringValue</b>. Als Wert die Variable <b>Text</b>.')}
