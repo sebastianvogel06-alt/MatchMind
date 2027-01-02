@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.3
+- Mentale Lektionen: Antwortfelder direkt unter jeder Frage, beim Durchgehen und in der Einheit. Die Uhr hält beim Schreiben an
+- Schritte einer Lektion können ein viertes Feld haben: Beschriftungen der Antwortfelder
+
 ## 2.3.2
 - Apple Health: Bettzeit, Aufstehzeit, Tief- und REM-Schlaf. Der Kurzbefehl schickt nur Rohdaten, gerechnet wird in der App. Kommen mehrere Tage an, zählt die letzte Nacht
 
